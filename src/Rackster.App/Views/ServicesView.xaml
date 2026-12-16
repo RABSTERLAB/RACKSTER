@@ -1,0 +1,102 @@
+﻿<UserControl x:Class="Rackster.App.Views.ServicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Rackster.App.Controls"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBox Grid.Column="0" Width="270" Style="{StaticResource SearchBox}"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     ToolTip="Filter by service name or display name" />
+
+            <TextBlock Grid.Column="1" Text="{Binding CountText}" Foreground="{DynamicResource MutedBrush}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="10.5" VerticalAlignment="Center"
+                       Margin="14,0,0,0" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Content="Refresh" Command="{Binding RefreshCommand}"
+                        Style="{StaticResource GhostButton}" Margin="0,0,8,0" />
+                <Button Content="Start" Command="{Binding StartCommand}"
+                        Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" />
+                <Button Content="Stop" Command="{Binding StopCommand}"
+                        Style="{StaticResource DangerButton}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Service state donut: running / stopped / pending-or-paused. -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:DonutChart Grid.Column="0" Width="104" Height="104"
+                                     Values="{Binding ServiceStateParts}"
+                                     SegmentBrush0="{DynamicResource AccentBrush}"
+                                     SegmentBrush1="{DynamicResource BlueBrush}"
+                                     SegmentBrush2="{DynamicResource AmberBrush}"
+                                     ThicknessRatio="0.3"
+                                     TrackBrush="{DynamicResource TrackBrush}"
+                                     CenterText="{Binding RunningCountText}"
+                                     CenterSubText="RUNNING"
+                                     CenterBrush="{DynamicResource TextBrush}"
+                                     CenterSubBrush="{DynamicResource MutedBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="24,0,0,0">
+                    <TextBlock Text="SERVICE STATE" Style="{StaticResource KickerText}" Margin="0,0,0,10" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Rectangle Width="8" Height="8" Fill="{DynamicResource AccentBrush}" Margin="0,4,9,0" />
+                        <TextBlock Text="{Binding RunningText}" Style="{StaticResource MetricSub}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Rectangle Width="8" Height="8" Fill="{DynamicResource BlueBrush}" Margin="0,4,9,0" />
+                        <TextBlock Text="{Binding StoppedText}" Style="{StaticResource MetricSub}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Rectangle Width="8" Height="8" Fill="{DynamicResource AmberBrush}" Margin="0,4,9,0" />
+                        <TextBlock Text="{Binding OtherText}" Style="{StaticResource MetricSub}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="10">
+            <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding SelectedService}"
+                      CanUserSortColumns="True"
+                      PreviewMouseRightButtonDown="DataGrid_PreviewMouseRightButtonDown">
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Start service"
+                                  Command="{Binding PlacementTarget.DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="Stop service"
+                                  Command="{Binding PlacementTarget.DataContext.StopCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="SERVICE" Binding="{Binding Name}" Width="1*" />
+                    <DataGridTextColumn Header="DISPLAY NAME" Binding="{Binding DisplayName}" Width="1.5*" />
+                    <DataGridTextColumn Header="STATE" Binding="{Binding StateText}" Width="130" />
+                    <DataGridTextColumn Header="START TYPE" Binding="{Binding StartType}" Width="120" />
+                    <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="70" 
+                                                     HeaderStyle="{StaticResource NumHeader}" ElementStyle="{StaticResource NumCell}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </Grid>
+</UserControl>

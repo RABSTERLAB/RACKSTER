@@ -1,0 +1,41 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <AssemblyName>Rackster</AssemblyName>
+    <RootNamespace>Rackster.App</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Bundled HUD typography: Rajdhani (titles/KPIs) + JetBrains Mono (tabular metrics).
+         One file per embedded family name — WPF can't disambiguate weights inside an
+         embedded family, so bold/semibold is synthesized where styles request it. -->
+    <Resource Include="Fonts\Rajdhani-SemiBold.ttf" />
+    <Resource Include="Fonts\JetBrainsMono-Regular.ttf" />
+    <Resource Include="Fonts\ShareTechMono-Regular.ttf" />
+    <Resource Include="Fonts\Orbitron-Medium.ttf" />
+    <Resource Include="assets\app-icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\native\bin\rackster_dram.dll" Link="rackster_dram.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\bin\rackster_dram.dll')" />
+  </ItemGroup>
+
+</Project>

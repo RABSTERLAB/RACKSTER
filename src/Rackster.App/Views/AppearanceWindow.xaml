@@ -1,0 +1,244 @@
+<Window x:Class="Rackster.App.Views.AppearanceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RACKSTER · APPEARANCE"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="Manual"
+        Width="348" SizeToContent="Height">
+    <!--
+        P10 (the user's call): theme / colour / style settings live in their OWN
+        menu, separate from the functional settings popup. Modeless by design -
+        clicking a skin, accent or face re-themes the app live behind this
+        window. DataContext is the MainViewModel instance (set by the opener),
+        so every command binding below is identical to the blocks this window
+        took over from the settings popup.
+    -->
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource HudBorderBrush}"
+            BorderThickness="1" CornerRadius="10" Margin="12" MaxHeight="664">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.35" Color="Black" />
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Custom title bar: drag anywhere on it to move, ✕ to close. -->
+            <Grid Grid.Row="0" MouseLeftButtonDown="Header_MouseDown" Margin="14,12,10,10">
+                <StackPanel>
+                    <TextBlock Text="APPEARANCE" FontSize="11" FontWeight="Bold"
+                               FontFamily="{StaticResource MonoFont}"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="THEME · COLOUR · STYLE — CHANGES APPLY LIVE" Style="{StaticResource KickerText}"
+                               FontSize="7.5" Margin="0,3,0,0" />
+                </StackPanel>
+                <Button Style="{StaticResource CardChromeButton}" Content="✕" Click="Close_Click"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        ToolTip="Close the appearance menu" />
+            </Grid>
+            <Border Grid.Row="0" Height="1" Background="{DynamicResource BorderSoftBrush}"
+                    VerticalAlignment="Bottom" Margin="14,0,14,0" />
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="14,10,8,14">
+                <StackPanel>
+                    <!-- ===== SKIN (moved verbatim from the settings popup) ===== -->
+                    <TextBlock Text="SKIN" Style="{StaticResource KickerText}" Margin="2,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Skins}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ThemeRowButton}" Margin="0,0,0,4"
+                                        Command="{Binding DataContext.ApplySkinCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,10" />
+
+                    <!-- ===== ACCENT ===== -->
+                    <TextBlock Text="ACCENT" Style="{StaticResource KickerText}" Margin="2,0,0,10" />
+                    <ItemsControl ItemsSource="{Binding Accents}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource AccentDotButton}" Margin="0,0,10,8"
+                                        ToolTip="{Binding Tooltip}"
+                                        Command="{Binding DataContext.ApplyAccentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,10" />
+
+                    <!-- ===== DISPLAY FACE ===== -->
+                    <TextBlock Text="DISPLAY FACE" Style="{StaticResource KickerText}" Margin="2,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding FontFaces}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.ApplyFontFaceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,6,0" Height="36">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                    BorderBrush="{DynamicResource BorderSoftBrush}"
+                                                    BorderThickness="1" CornerRadius="6">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock Text="{Binding Name}" FontFamily="{Binding PreviewFontFamily}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,12" />
+
+                    <!-- ===== COLOR THEME ===== -->
+                    <TextBlock Text="COLOR THEME" Style="{StaticResource KickerText}" Margin="2,0,0,6" />
+                    <ComboBox Style="{StaticResource DarkComboBox}" Margin="2,0,2,10"
+                              ItemsSource="{Binding ColorThemes}"
+                              SelectedItem="{Binding SelectedColorTheme}"
+                              ToolTip="Curated colour pairs — applies skin + accent + secondary app-wide" />
+
+                    <!-- ===== CARD FRAME ===== -->
+                    <TextBlock Text="CARD FRAME" Style="{StaticResource KickerText}" Margin="2,0,0,6" />
+                    <ComboBox Style="{StaticResource DarkComboBox}" Margin="2,0,2,10"
+                              ItemsSource="{Binding CardFrames}"
+                              SelectedItem="{Binding SelectedCardFrame}"
+                              ToolTip="Card chrome: telemetry borders, borderless HUD, or glass" />
+
+                                <!-- ===== COLOR FINE-TUNE (moved verbatim from the settings
+                                     popup - P10 audit: role chips, DEFAULT reset and the
+                                     background/role palette are colour settings) ===== -->
+                                <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,10,2,10" />
+                                <TextBlock Text="COLOR FINE-TUNE" Style="{StaticResource KickerText}" Margin="2,0,0,2" />
+                                <TextBlock Text="Tap a role, then tap a colour. &#8634; restores the skin default."
+                                           Foreground="{DynamicResource MutedBrush}" FontSize="9" TextWrapping="Wrap" Margin="2,0,0,8" />
+
+                                <!-- Role selector: tap to choose which colour you are editing -->
+                                <ItemsControl ItemsSource="{Binding ColorRoles}" Margin="2,0,2,10">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.SelectColorRoleCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" Cursor="Hand" Margin="0,0,6,6" ToolTip="{Binding Hint}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="Chip" CornerRadius="6" Padding="8,4"
+                                                                Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Ellipse Width="11" Height="11" Fill="{Binding Swatch}"
+                                                                         Stroke="{DynamicResource BorderSoftBrush}" StrokeThickness="1" />
+                                                                <TextBlock Text="{Binding Label}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource MutedBrush}" FontSize="9" FontWeight="SemiBold" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SelectionBrush}" />
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- What you are editing + reset -->
+                                <StackPanel Orientation="Horizontal" Margin="2,0,2,8">
+                                    <Border Width="16" Height="16" CornerRadius="4" VerticalAlignment="Center"
+                                            Background="{Binding SelectedColorRole.Swatch}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1" />
+                                    <TextBlock Text="{Binding SelectedColorRole.Label}" VerticalAlignment="Center" Margin="7,0,0,0"
+                                               Foreground="{DynamicResource TextBrush}" FontSize="9" FontWeight="SemiBold" />
+                                    <Button Command="{Binding ResetColorCommand}" Cursor="Hand" Margin="10,0,0,0"
+                                            ToolTip="Restore this role to the skin default">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="RB" Background="{DynamicResource PanelAltBrush}" CornerRadius="6"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1" Padding="8,3">
+                                                    <TextBlock Text="&#8634; DEFAULT" FontSize="9" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource MutedBrush}" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="RB" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding SelectedColorRole.Hint}" Margin="2,0,2,8"
+                                           Foreground="{DynamicResource SubtleBrush}" FontSize="9" TextWrapping="Wrap" />
+
+                                <!-- Palette: tap a swatch to apply it to the selected role -->
+                                <ItemsControl ItemsSource="{Binding Palette}" Margin="2,0,2,4">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Command="{Binding DataContext.ApplyPaletteColorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" Cursor="Hand" Width="26" Height="26" Margin="0,0,7,7">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid Width="26" Height="26">
+                                                            <Ellipse x:Name="Ring" Width="26" Height="26"
+                                                                     Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Opacity="0" />
+                                                            <Ellipse Width="20" Height="20" Fill="{Binding}"
+                                                                     Stroke="{DynamicResource BorderSoftBrush}" StrokeThickness="1" />
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Ring" Property="Opacity" Value="0.65" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                    <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,10,2,8" />
+
+                    <!-- Footer: where the per-card viz styles live (unchanged - card headers). -->
+                    <TextBlock Text="PER-CARD VIZ STYLES: USE THE SWITCHER IN EACH CARD HEADER"
+                               Style="{StaticResource KickerText}" FontSize="7.5"
+                               TextWrapping="Wrap" Margin="2,0,2,4" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</Window>

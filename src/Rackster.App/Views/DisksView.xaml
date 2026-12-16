@@ -1,0 +1,277 @@
+<UserControl x:Class="Rackster.App.Views.DisksView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Rackster.App.Controls"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <!-- Volume card: capacity gauge + free/total + live per-volume traffic. -->
+        <DataTemplate x:Key="VolumeCard">
+            <Border Style="{StaticResource CardAlt}" Margin="0,0,10,10" Padding="12" Width="196">
+                <StackPanel>
+                    <Grid Width="112" Height="112" HorizontalAlignment="Center">
+                        <controls:RadialGauge Width="112" Height="112" Value="{Binding UsedPercent}"
+                                              Stroke="{DynamicResource AccentBrush}"
+                                              Track="{DynamicResource TrackBrush}"
+                                              ShowTicks="True" TickBrush="{DynamicResource TickBrush}"
+                                              ShowPeak="True" PeakBrush="{DynamicResource AmberBrush}" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding UsedText}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock Text="USED" Style="{StaticResource KickerText}" FontSize="8"
+                                       HorizontalAlignment="Center" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource KickerText}" FontSize="9"
+                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Margin="0,6,0,0" ToolTip="{Binding Label}" />
+                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SubtleBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="9"
+                               HorizontalAlignment="Center" Margin="0,1,0,0" />
+                    <Grid Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="FREE" Style="{StaticResource KickerText}" FontSize="7.5" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding FreeText}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                                       HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" Margin="0,1,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="TOTAL" Style="{StaticResource KickerText}" FontSize="7.5" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding TotalText}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                                       HorizontalAlignment="Center" Foreground="{DynamicResource TextBrush}" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Background="{DynamicResource PanelAltBrush}" CornerRadius="3" Padding="6,3" Margin="0,7,0,0">
+                        <TextBlock HorizontalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="9">
+                            <Run Text="R " Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding ReadText, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" /><Run Text="   W " Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding WriteText, Mode=OneWay}" Foreground="{DynamicResource AmberBrush}" />
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- Physical disk health card: SMART-derived vitals per physical drive
+             (WMI StorageReliabilityCounter + FailurePredictStatus). Every counter
+             is nullable - a drive that doesn't expose one shows an honest em-dash,
+             never a fabricated value. -->
+        <DataTemplate x:Key="HealthCard">
+            <Border Style="{StaticResource CardAlt}" Margin="0,0,10,10" Padding="12" Width="252">
+                <StackPanel>
+                    <TextBlock Text="{Binding Model}" Style="{StaticResource KickerText}" FontSize="9.5"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Model}" />
+                    <TextBlock Text="{Binding SubtitleText}" Foreground="{DynamicResource MutedBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="8.5"
+                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding SubtitleText}" />
+                    <!-- Serial + firmware identify the physical unit (several drives
+                         can share a model name - e.g. multiple identical SSDs). -->
+                    <TextBlock Text="{Binding SerialLine}" Foreground="{DynamicResource MutedBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="7.5"
+                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding SerialLine}" />
+                    <Grid Margin="0,9,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="TEMP" Style="{StaticResource KickerText}" FontSize="7.5" />
+                            <TextBlock Text="{Binding TempText}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="11" FontWeight="SemiBold" Margin="0,1,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TempLevel}" Value="1">
+                                                <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding TempLevel}" Value="2">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="WEAR" Style="{StaticResource KickerText}" FontSize="7.5" />
+                            <TextBlock Text="{Binding WearText}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="11" FontWeight="SemiBold" Margin="0,1,0,0"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="POWER-ON" Style="{StaticResource KickerText}" FontSize="7.5" />
+                            <TextBlock Text="{Binding PowerText}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="11" FontWeight="SemiBold" Margin="0,1,0,0"
+                                       Foreground="{DynamicResource TextBrush}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3">
+                            <TextBlock Text="STATUS" Style="{StaticResource KickerText}" FontSize="7.5" />
+                            <TextBlock Text="{Binding StatusText}" FontFamily="{StaticResource MonoFont}"
+                                       FontSize="9" FontWeight="SemiBold" Margin="0,2,0,0"
+                                       HorizontalAlignment="Right">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding StatusLevel}" Value="0">
+                                                <!-- Semantic green for HEALTHY: the theme accent
+                                                     (red on this skin) would read as alarm right
+                                                     next to red PREDICT FAILURE. -->
+                                                <Setter Property="Foreground" Value="#3FB950" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusLevel}" Value="1">
+                                                <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusLevel}" Value="2">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,7,0,0" FontFamily="{StaticResource MonoFont}" FontSize="8"
+                               Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis">
+                        <Run Text="START/STOP " /><Run Text="{Binding CyclesText, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <!-- TOTAL TRAFFIC (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="TOTAL TRAFFIC" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource SubtleBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="9"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="READ" Style="{StaticResource KickerText}" FontSize="8" />
+                        <TextBlock Text="{Binding ReadText}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0" />
+                        <controls:Sparkline Height="34" Margin="0,6,0,0" Values="{Binding ReadValues}"
+                                            Stroke="{DynamicResource AccentBrush}"
+                                            Fill="{DynamicResource AccentSoftBrush}"
+                                            GridBrush="{DynamicResource GridLineBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="WRITE" Style="{StaticResource KickerText}" FontSize="8" />
+                        <TextBlock Text="{Binding WriteText}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AmberBrush}" Margin="0,2,0,0" />
+                        <controls:Sparkline Height="34" Margin="0,6,0,0" Values="{Binding WriteValues}"
+                                            Stroke="{DynamicResource AmberBrush}"
+                                            GridBrush="{DynamicResource GridLineBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Expander>
+
+            <!-- PER-VOLUME TRAFFIC (collapsible) — honest idle state when every
+                 volume is below the measurable floor. -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="PER-VOLUME TRAFFIC" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="READ + WRITE · MB/S" Foreground="{DynamicResource SubtleBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="9"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <Grid Margin="0,2,0,0" Height="100">
+                    <controls:BarChart Height="88" Values="{Binding VolumeTrafficValues}" Labels="{Binding VolumeTrafficLabels}"
+                                       ValueFormat="0.0" ShowValues="True"
+                                       BarBrush="{DynamicResource AccentBrush}"
+                                       TrackBrush="{DynamicResource TrackBrush}"
+                                       LabelBrush="{DynamicResource MutedBrush}"
+                                       ValueBrush="{DynamicResource TextBrush}"
+                                       GridBrush="{DynamicResource GridLineBrush}" />
+                    <TextBlock Text="IDLE · NO MEASURABLE TRAFFIC"
+                               Visibility="{Binding VolumeTrafficIdle, Converter={StaticResource BoolToVisibility}}"
+                               Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                               FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </Expander>
+
+            <!-- VOLUMES (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="VOLUMES" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding Volumes.Count, StringFormat='{}{0} DRIVES'}"
+                                   Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <ItemsControl Margin="0,2,0,0" ItemsSource="{Binding Volumes}"
+                              ItemTemplate="{StaticResource VolumeCard}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Expander>
+
+            <!-- DISK HEALTH (collapsible) — SMART-derived vitals per physical drive. -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,12,0,0">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="DISK HEALTH · SMART" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding HealthStatusText}" Foreground="{DynamicResource SubtleBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="9"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <StackPanel Margin="0,2,0,0">
+                    <Button Command="{Binding RefreshHealthCommand}" Cursor="Hand"
+                            HorizontalAlignment="Right" Margin="0,0,0,8"
+                            ToolTip="Re-query SMART health (WMI - takes a moment)">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="8,5">
+                                    <TextBlock Text="⟳ REFRESH" FontSize="9" FontWeight="SemiBold"
+                                               FontFamily="{StaticResource MonoFont}"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding HealthDisks}" ItemTemplate="{StaticResource HealthCard}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,40 @@
+<UserControl x:Class="Rackster.App.Controls.GpuWaveTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Rackster.App.Controls">
+    <!-- One GPU's live-waveform tile (GPU.01 // GRAPHICS card): name + rolling VRAM-usage
+         trace + clock/usage stats. The History array binding lives in THIS file's own
+         markup — array-typed DPs bound inside a DataTemplate section trip MC4102, while
+         inside a UserControl's own XAML they do not. DataContext = GpuRow. -->
+    <Grid Margin="0,0,16,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                       FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" Margin="0,0,52,0" />
+            <TextBlock Text="{Binding VramPercentText}" Foreground="{DynamicResource AccentBrush}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+        <controls:Sparkline Grid.Row="1" MinHeight="36" Margin="0,6,0,6" InstrumentTrace="True"
+                            Values="{Binding History}" MaxValue="100"
+                            Stroke="{DynamicResource BlueBrush}" Fill="{DynamicResource AccentSoftBrush}"
+                            GridBrush="{DynamicResource GridLineBrush}" />
+        <StackPanel Grid.Row="2" Orientation="Horizontal">
+            <TextBlock Text="CORE" Style="{StaticResource KickerText}" FontSize="7.5" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding CoreClockText}" Foreground="{DynamicResource MutedBrush}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="9" Margin="4,0,10,0"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="VRAM CLK" Style="{StaticResource KickerText}" FontSize="7.5" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding MemClockText}" Foreground="{DynamicResource MutedBrush}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="9" Margin="4,0,10,0"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding VramText}" Foreground="{DynamicResource MutedBrush}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="9" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+    </Grid>
+</UserControl>

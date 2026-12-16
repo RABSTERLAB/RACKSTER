@@ -1,0 +1,933 @@
+<Window x:Class="Rackster.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Rackster.App.ViewModels"
+        xmlns:views="clr-namespace:Rackster.App.Views"
+        xmlns:controls="clr-namespace:Rackster.App.Controls"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="RACKSTER — Advanced Windows Task Manager"
+        Icon="/Rackster;component/assets/app-icon.png"
+        Width="1520" Height="940" MinWidth="700" MinHeight="400"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextFormattingMode="Display"
+        SnapsToDevicePixels="True" UseLayoutRounding="True">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="46"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
+            <views:OverviewView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ProcessesViewModel}">
+            <views:ProcessesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:NetworkViewModel}">
+            <views:NetworkView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MemoryViewModel}">
+            <views:MemoryView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ServicesViewModel}">
+            <views:ServicesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SystemViewModel}">
+            <views:SystemView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ThermalViewModel}">
+            <views:ThermalView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FansViewModel}">
+            <views:FansView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DisksViewModel}">
+            <views:DisksView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HelpViewModel}">
+            <views:HelpView />
+        </DataTemplate>
+
+        <!-- ThemeRowButton / AccentDotButton moved to Themes/Theme.xaml (P10):
+             the standalone APPEARANCE window needs them, and window-scoped
+             resources are invisible to other windows (StaticResourceHolder
+             threw 'Cannot find resource named ThemeRowButton' on first open). -->
+    </Window.Resources>
+
+    <!-- Resolution-adaptive shell: the whole UI is designed at 1520×940 and
+         uniformly scaled to whatever window/monitor size it lands on — every
+         panel, gauge and label fits the screen, nothing ever clips. -->
+    <controls:AdaptiveViewbox Stretch="Uniform" x:Name="RootViewbox">
+        <Grid Width="1520" Height="940" x:Name="DesignRoot">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+
+        <!-- Subtle theme-aware dot grid behind the content, never in the hit-test path. -->
+        <Grid Grid.RowSpan="3" IsHitTestVisible="False">
+            <Rectangle>
+                <Rectangle.Fill>
+                    <DrawingBrush TileMode="Tile" Viewbox="0,0,24,24" ViewboxUnits="Absolute"
+                                  Viewport="0,0,24,24" ViewportUnits="Absolute" Opacity="0.24">
+                        <DrawingBrush.Drawing>
+                            <GeometryDrawing Brush="{DynamicResource MutedBrush}">
+                                <GeometryDrawing.Geometry>
+                                    <EllipseGeometry Center="2,2" RadiusX="0.7" RadiusY="0.7" />
+                                </GeometryDrawing.Geometry>
+                            </GeometryDrawing>
+                        </DrawingBrush.Drawing>
+                    </DrawingBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Rectangle Fill="{DynamicResource AccentBrush}" Opacity="0.16">
+                <Rectangle.OpacityMask>
+                    <RadialGradientBrush Center="0.23,0" GradientOrigin="0.23,0" RadiusX="0.65" RadiusY="0.53">
+                        <GradientStop Color="White" Offset="0" />
+                        <GradientStop Color="Transparent" Offset="1" />
+                    </RadialGradientBrush>
+                </Rectangle.OpacityMask>
+            </Rectangle>
+            <Rectangle Fill="{DynamicResource BlueBrush}" Opacity="0.15">
+                <Rectangle.OpacityMask>
+                    <RadialGradientBrush Center="0.94,0.52" GradientOrigin="0.94,0.52" RadiusX="0.48" RadiusY="0.73">
+                        <GradientStop Color="White" Offset="0" />
+                        <GradientStop Color="Transparent" Offset="1" />
+                    </RadialGradientBrush>
+                </Rectangle.OpacityMask>
+            </Rectangle>
+        </Grid>
+
+        <!-- Custom title bar -->
+        <Grid Grid.Row="0" Background="{DynamicResource DeepBrush}">
+            <Rectangle VerticalAlignment="Bottom" Height="2" Opacity="0.81" IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                        <GradientStop Color="{DynamicResource AccentColor}" Offset="0" />
+                        <GradientStop Color="{DynamicResource BlueColor}" Offset="0.52" />
+                        <GradientStop Color="{DynamicResource AccentColor}" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+
+            <Grid Margin="18,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="SidebarToggle" Content="☰" Style="{StaticResource WindowControlButton}"
+                        Click="SidebarToggle_Click" ToolTip="Show / hide the sidebar" Margin="0,0,8,0"
+                        AutomationProperties.Name="Show or hide the sidebar"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentBrush}">
+                    <TextBlock Text="R" Foreground="{DynamicResource OnAccentBrush}" FontFamily="{DynamicResource DisplayFont}"
+                               FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="RACKSTER" FontFamily="{DynamicResource DisplayFont}" FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock Text="SYSTEM CONTROL" Style="{StaticResource KickerText}" FontSize="8.5" />
+                </StackPanel>
+            </StackPanel>
+
+                <!-- Live telemetry cluster -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="36,0,0,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="CPU" Style="{StaticResource KickerText}" FontSize="8.5" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding CpuTelemetryText}" Foreground="{DynamicResource AccentBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold"
+                               Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Rectangle Width="1" Height="16" Fill="{DynamicResource BorderSoftBrush}" Margin="14,0" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="RAM" Style="{StaticResource KickerText}" FontSize="8.5" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding RamTelemetryText}" Foreground="{DynamicResource TextBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold"
+                               Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <Rectangle Width="1" Height="16" Fill="{DynamicResource BorderSoftBrush}" Margin="14,0" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="NET" Style="{StaticResource KickerText}" FontSize="8.5" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding NetTelemetryText}" Foreground="{DynamicResource TextBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold"
+                               Margin="7,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                            VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <TextBlock Text="{Binding TimestampText}" Foreground="{DynamicResource MutedBrush}"
+                           FontFamily="{StaticResource MonoFont}" FontSize="10.5" VerticalAlignment="Center"
+                           Margin="0,0,14,0" />
+
+                <Border CornerRadius="6" Background="{DynamicResource PanelAltBrush}"
+                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                        Padding="9,4" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding ElevationText}" FontSize="9">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource KickerText}">
+                                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsElevated}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Border>
+
+                <!-- Settings hub (skins, accents, fonts, layout, alerts) -->
+                <Grid Margin="0,0,6,0">
+                    <Button x:Name="ThemeButton" Width="32" Height="30" Cursor="Hand"
+                            AutomationProperties.Name="Settings"
+                            Background="Transparent" BorderThickness="0"
+                            ToolTip="Settings — skins, accents, fonts, layout, alerts"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chrome" Background="Transparent" CornerRadius="6">
+                                    <!-- Gear glyph: the colour-swatch icon read as
+                                         "theme picker" and settings went unfound. -->
+                                    <TextBlock x:Name="GearGlyph" Text="⚙" FontSize="16"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                        <Setter TargetName="GearGlyph" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+
+                    <Popup x:Name="ThemePopup" PlacementTarget="{Binding ElementName=ThemeButton}"
+                           Placement="Bottom" HorizontalOffset="-252" VerticalOffset="6"
+                           AllowsTransparency="True" Focusable="True" PopupAnimation="Fade">
+                        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource HudBorderBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="14" Width="292" Margin="10">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.35" Color="Black" />
+                            </Border.Effect>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="600" Padding="0,0,6,0">
+                            <StackPanel>
+                                <TextBlock Text="SETTINGS" FontSize="10.5" FontWeight="Bold"
+                                           FontFamily="{StaticResource MonoFont}"
+                                           Foreground="{DynamicResource TextBrush}" Margin="2,0,0,10" />
+                                <!-- P10 (the user): theme/colour/style settings MOVED OUT of this popup
+                                     into their own APPEARANCE window - this menu keeps functional
+                                     settings only. The button reuses the popup's toggle-button look. -->
+                                <Button x:Name="AppearanceButton" Cursor="Hand"
+                                        ToolTip="Open the APPEARANCE menu - skin, accent colour, display face, colour theme and card frame live in their own window">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                    BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                    CornerRadius="8" Padding="10,9">
+                                                <Grid>
+                                                    <TextBlock Text="APPEARANCE" FontSize="9.5" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}" />
+                                                    <TextBlock Text="THEME · COLOUR · STYLE" FontSize="7.5" HorizontalAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource SubtleBrush}" />
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,12" />
+
+                                <TextBlock Text="RENDER OPTIONS" Style="{StaticResource KickerText}" Margin="2,0,0,6" />
+                                <Grid Margin="2,0,2,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Command="{Binding TogglePeakHoldCommand}" Cursor="Hand"
+                                            ToolTip="Peak-hold markers on radial gauges, equalizer bars and segmented notches">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <Grid>
+                                                        <TextBlock Text="PEAK HOLD" FontSize="9" FontWeight="SemiBold"
+                                                                   FontFamily="{StaticResource MonoFont}"
+                                                                   Foreground="{DynamicResource MutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Ellipse x:Name="PeakDot" Width="6" Height="6" VerticalAlignment="Center"
+                                                                     Fill="{DynamicResource SubtleBrush}" />
+                                                            <TextBlock x:Name="PeakState" Text="OFF" FontSize="9" FontWeight="Bold"
+                                                                       Margin="5,0,0,0" VerticalAlignment="Center"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       Foreground="{DynamicResource SubtleBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding PeakHoldEnabled}" Value="True">
+                                                        <Setter TargetName="PeakDot" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="PeakState" Property="Text" Value="ON" />
+                                                        <Setter TargetName="PeakState" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding ToggleAlertGlowCommand}" Cursor="Hand"
+                                            ToolTip="Cards tint amber (&gt;75% / &gt;70°C) or red (&gt;88% / &gt;85°C) under heavy load">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <Grid>
+                                                        <TextBlock Text="ALERT GLOW" FontSize="9" FontWeight="SemiBold"
+                                                                   FontFamily="{StaticResource MonoFont}"
+                                                                   Foreground="{DynamicResource MutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Ellipse x:Name="AlertDot" Width="6" Height="6" VerticalAlignment="Center"
+                                                                     Fill="{DynamicResource SubtleBrush}" />
+                                                            <TextBlock x:Name="AlertState" Text="OFF" FontSize="9" FontWeight="Bold"
+                                                                       Margin="5,0,0,0" VerticalAlignment="Center"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       Foreground="{DynamicResource SubtleBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding AlertGlowEnabled}" Value="True">
+                                                        <Setter TargetName="AlertDot" Property="Fill" Value="{DynamicResource AmberBrush}" />
+                                                        <Setter TargetName="AlertState" Property="Text" Value="ON" />
+                                                        <Setter TargetName="AlertState" Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Threshold alerts: toggle + test-fire (proves the toast/sound pipeline). -->
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Command="{Binding ToggleAlertsCommand}" Cursor="Hand"
+                                            ToolTip="Toast + sound when a critical temperature is crossed (CPU 85°C, GPU core 88°C, hot spots 97°C)">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <Grid>
+                                                        <TextBlock Text="ALERTS" FontSize="9" FontWeight="SemiBold"
+                                                                   FontFamily="{StaticResource MonoFont}"
+                                                                   Foreground="{DynamicResource MutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Ellipse x:Name="AlertsDot" Width="6" Height="6" VerticalAlignment="Center"
+                                                                     Fill="{DynamicResource SubtleBrush}" />
+                                                            <TextBlock x:Name="AlertsState" Text="OFF" FontSize="9" FontWeight="Bold"
+                                                                       Margin="5,0,0,0" VerticalAlignment="Center"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       Foreground="{DynamicResource SubtleBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding AlertsEnabled}" Value="True">
+                                                        <Setter TargetName="AlertsDot" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="AlertsState" Property="Text" Value="ON" />
+                                                        <Setter TargetName="AlertsState" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding TestAlertCommand}" Cursor="Hand"
+                                            ToolTip="Fire a sample alert now - proves the toast and sound pipeline">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <TextBlock Text="TEST ALERT" FontSize="9" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}"
+                                                               HorizontalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Session log: rolling 1 Hz buffer + CSV export (forensics). -->
+                                <TextBlock Text="SESSION LOG" Style="{StaticResource KickerText}" Margin="2,12,0,6" />
+                                <Button Command="{Binding ExportSessionLogCommand}" Cursor="Hand"
+                                        ToolTip="Write the buffered session log (CPU, memory, GPUs, network, disk, DRAM - one row per second) to a CSV file">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                    BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                    CornerRadius="8" Padding="8,7">
+                                                <TextBlock Text="EXPORT SESSION CSV" FontSize="9" FontWeight="SemiBold"
+                                                           FontFamily="{StaticResource MonoFont}"
+                                                           Foreground="{DynamicResource MutedBrush}"
+                                                           HorizontalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <TextBlock Text="{Binding SessionLogStatus}" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="9" TextWrapping="Wrap" Margin="2,5,2,0" />
+
+                                <!-- Mini HUD: always-on-top vitals strip (Ctrl+Alt+H). -->
+                                <TextBlock Text="MINI HUD" Style="{StaticResource KickerText}" Margin="2,12,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Command="{Binding ToggleHudCommand}" Cursor="Hand"
+                                            ToolTip="Show or hide the compact always-on-top vitals strip">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <TextBlock Text="TOGGLE HUD" FontSize="9" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}"
+                                                               HorizontalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding ToggleStartWithWindowsCommand}" Cursor="Hand"
+                                            ToolTip="Launch Rackster at Windows login (HKCU Run key; the app is elevated, so login shows one UAC prompt)">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <Grid>
+                                                        <TextBlock Text="START UP" FontSize="9" FontWeight="SemiBold"
+                                                                   FontFamily="{StaticResource MonoFont}"
+                                                                   Foreground="{DynamicResource MutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Ellipse x:Name="StartDot" Width="6" Height="6" VerticalAlignment="Center"
+                                                                     Fill="{DynamicResource SubtleBrush}" />
+                                                            <TextBlock x:Name="StartState" Text="OFF" FontSize="9" FontWeight="Bold"
+                                                                       Margin="5,0,0,0" VerticalAlignment="Center"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       Foreground="{DynamicResource SubtleBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding StartWithWindowsEnabled}" Value="True">
+                                                        <Setter TargetName="StartDot" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="StartState" Property="Text" Value="ON" />
+                                                        <Setter TargetName="StartState" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="Ctrl+Alt+H toggles the mini HUD from anywhere. Drag it to any screen; ✕ hides it."
+                                           Foreground="{DynamicResource MutedBrush}" FontSize="9" TextWrapping="Wrap" Margin="2,5,2,0" />
+
+                                <!-- Phase 6: LAN web dashboard - toggle, status, QR pairing + URL. -->
+                                <TextBlock Text="WEB DASHBOARD" Style="{StaticResource KickerText}" Margin="2,12,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Command="{Binding ToggleWebDashboardCommand}" Cursor="Hand"
+                                            ToolTip="Serve a live dashboard on the LAN (port 8765). The URL carries a random token - scan the QR with your phone to join.">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <Grid>
+                                                        <TextBlock Text="DASHBOARD" FontSize="9" FontWeight="SemiBold"
+                                                                   FontFamily="{StaticResource MonoFont}"
+                                                                   Foreground="{DynamicResource MutedBrush}" />
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                            <Ellipse x:Name="WebDot" Width="6" Height="6" VerticalAlignment="Center"
+                                                                     Fill="{DynamicResource SubtleBrush}" />
+                                                            <TextBlock x:Name="WebState" Text="OFF" FontSize="9" FontWeight="Bold"
+                                                                       Margin="5,0,0,0" VerticalAlignment="Center"
+                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                       Foreground="{DynamicResource SubtleBrush}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                    <DataTrigger Binding="{Binding WebDashboardEnabled}" Value="True">
+                                                        <Setter TargetName="WebDot" Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="WebState" Property="Text" Value="ON" />
+                                                        <Setter TargetName="WebState" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding CopyWebUrlCommand}" Cursor="Hand"
+                                            ToolTip="Copy the dashboard URL (with token) to the clipboard">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <TextBlock Text="COPY URL" FontSize="9" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}"
+                                                               HorizontalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="{Binding WebStatus}" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="9" TextWrapping="Wrap" Margin="2,5,2,0" />
+
+                                <!-- QR + URL panel: visible while the dashboard is on. White pad
+                                     behind the QR keeps phone-camera contrast high. -->
+                                <Border Margin="0,8,0,0" Background="{DynamicResource PanelAltBrush}"
+                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="8">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding WebDashboardEnabled}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Background="White" CornerRadius="4" Padding="4" Width="118" Height="118">
+                                            <Image Source="{Binding WebQr}" Stretch="Uniform" />
+                                        </Border>
+                                        <StackPanel Margin="9,0,0,0" VerticalAlignment="Center" MaxWidth="150">
+                                            <TextBlock Text="SCAN TO OPEN" FontSize="9" FontWeight="SemiBold"
+                                                       FontFamily="{StaticResource MonoFont}"
+                                                       Foreground="{DynamicResource MutedBrush}" />
+                                            <!-- Read-only TextBox (not TextBlock): copying a
+                                                 wrapped TextBlock can embed line breaks in the
+                                                 token; a TextBox copies its text clean.
+                                                 Mode=OneWay is MANDATORY: TextBox.Text binds
+                                                 TwoWay by default and WebUrl has a private
+                                                 setter - a TwoWay binding to it throws
+                                                 InvalidOperationException and kills window
+                                                 creation (crash.log 2026-12-10 11:39). -->
+                                            <TextBox Text="{Binding WebUrl, Mode=OneWay}" IsReadOnly="True"
+                                                     FontSize="8.5" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                     Foreground="{DynamicResource TextBrush}"
+                                                     Background="Transparent" BorderThickness="0" Padding="0"
+                                                     IsReadOnlyCaretVisible="False" Cursor="IBeam"
+                                                     HorizontalScrollBarVisibility="Disabled"
+                                                     VerticalScrollBarVisibility="Auto" MaxHeight="64" />
+                                            <TextBlock Text="HTTPS via a local CA - this PC is trusted automatically. Phone (one-time): install rackster-ca.cer from %LocalAppData%\Rackster\webcert (profile install, then Certificate Trust - full trust), then scanning the QR works."
+                                                       Foreground="{DynamicResource MutedBrush}" FontSize="8.5"
+                                                       TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Phase 7: settings file export/import - move a setup to
+                                     another PC or keep a backup of this one. -->
+                                <TextBlock Text="SETTINGS FILE" Style="{StaticResource KickerText}" Margin="2,12,0,6" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Command="{Binding ExportSettingsCommand}" Cursor="Hand"
+                                            ToolTip="Write the full settings (skin, colours, layout, presets, alerts, dashboard) to a file - backup or move this setup to another PC">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <TextBlock Text="EXPORT" FontSize="9" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}"
+                                                               HorizontalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{Binding ImportSettingsCommand}" Cursor="Hand"
+                                            ToolTip="Load a previously exported settings file - restart Rackster to apply it fully">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Chrome" Background="{DynamicResource PanelAltBrush}"
+                                                        BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1"
+                                                        CornerRadius="8" Padding="8,6">
+                                                    <TextBlock Text="IMPORT" FontSize="9" FontWeight="SemiBold"
+                                                               FontFamily="{StaticResource MonoFont}"
+                                                               Foreground="{DynamicResource MutedBrush}"
+                                                               HorizontalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+                                <TextBlock Text="{Binding SettingsFileStatus}" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="9" TextWrapping="Wrap" Margin="2,5,2,0" />
+
+                                <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="2,12" />
+
+                                <TextBlock Text="LAYOUT PRESETS" Style="{StaticResource KickerText}" Margin="2,0,0,2" />
+                                <TextBlock Text="Save your Overview card arrangement, then switch between presets. Leave the name blank to auto-name."
+                                           Foreground="{DynamicResource MutedBrush}" FontSize="9" TextWrapping="Wrap" Margin="2,0,0,8" />
+
+                                <!-- Name + save the current arrangement -->
+                                <Grid Margin="2,0,2,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}"
+                                             VerticalAlignment="Center" VerticalContentAlignment="Center" Height="24"
+                                             FontFamily="{StaticResource UiFont}" FontSize="10" Padding="6,0,6,0"
+                                             Foreground="{DynamicResource TextBrush}" CaretBrush="{DynamicResource TextBrush}"
+                                             Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1" />
+                                    <Button Grid.Column="1" Command="{Binding SavePresetCommand}" Cursor="Hand" Margin="6,0,0,0"
+                                            ToolTip="Save the current Overview arrangement as a preset">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="SB" Background="{DynamicResource AccentBrush}" CornerRadius="6" Padding="12,4">
+                                                    <TextBlock Text="SAVE" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="SB" Property="Opacity" Value="0.85" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Saved presets: tap to apply, ✕ to delete -->
+                                <ItemsControl ItemsSource="{Binding PresetNames}" Margin="2,0,2,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,5">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Button Grid.Column="0" Cursor="Hand"
+                                                        Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="PB" Background="{DynamicResource PanelAltBrush}" CornerRadius="6"
+                                                                    BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="1" Padding="8,5">
+                                                                <TextBlock Text="{Binding}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource TextBrush}" />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="PB" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                                <Button Grid.Column="1" Cursor="Hand" Margin="6,0,0,0" ToolTip="Delete this preset"
+                                                        Command="{Binding DataContext.DeletePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border x:Name="DB" Background="Transparent" CornerRadius="6" Width="22" Height="22">
+                                                                <TextBlock Text="&#10005;" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource MutedBrush}" />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="DB" Property="Background" Value="{DynamicResource CloseHoverBrush}" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="Applies instantly and is remembered next launch."
+                                           Foreground="{DynamicResource SubtleBrush}" FontSize="10"
+                                           TextWrapping="Wrap" Margin="2,8,2,0" />
+                            </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+
+                <Button Content="—" Style="{StaticResource WindowControlButton}" Click="Minimize_Click"
+                        ToolTip="Minimize" AutomationProperties.Name="Minimize" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                <Button Content="▢" Style="{StaticResource WindowControlButton}" Click="Maximize_Click"
+                        ToolTip="Maximize or restore" AutomationProperties.Name="Maximize or restore" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                <Button Content="✕" Style="{StaticResource CloseButton}" Click="Close_Click"
+                        ToolTip="Close" AutomationProperties.Name="Close" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Body -->
+        <Grid Grid.Row="1" x:Name="BodyGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" x:Name="SidebarPanel" Background="{DynamicResource DeepBrush}"
+                    BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="16,22,16,0">
+                        <TextBlock Text="MONITOR" Style="{StaticResource KickerText}" Margin="8,0,0,10" />
+                        <ListBox ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                                 Style="{StaticResource NavList}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Height="42">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Path Grid.Column="0" Data="{Binding IconData}"
+                                              StrokeThickness="1.4"
+                                              StrokeLineJoin="Round" Width="20" Height="20"
+                                              Stretch="Uniform" VerticalAlignment="Center">
+                                            <Path.Style>
+                                                <Style TargetType="Path">
+                                                    <Setter Property="Stroke" Value="{DynamicResource MutedBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Path.Style>
+                                        </Path>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Kicker}" FontSize="8" Margin="0,2,0,0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource KickerText}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="2" Margin="16,0,16,18">
+                        <Border Style="{StaticResource SubtleDivider}" Margin="0,0,0,14" />
+                        <TextBlock Text="REFRESH CADENCE" Style="{StaticResource KickerText}" Margin="8,0,0,6" />
+                        <ComboBox Style="{StaticResource DarkComboBox}"
+                                  ItemsSource="{Binding RefreshOptions}"
+                                  SelectedItem="{Binding SelectedRefresh}"
+                                  DisplayMemberPath="Label" />
+                        <TextBlock Text="IP Helper · ETW · PDH" Style="{StaticResource KickerText}"
+                                   FontSize="8" Margin="8,12,0,0" Foreground="{DynamicResource SubtleBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="24,20,24,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{Binding SelectedNav.Kicker}" Style="{StaticResource KickerText}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SelectedNav.Page.Title}" Style="{StaticResource PageTitle}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding SelectedNav.Page.Subtitle}" Style="{StaticResource PageSubtitle}"
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <!-- Overview-only action in the true top-right corner: the layout-reset
+                             chip sits beside the self-footprint pill instead of floating over the
+                             cards (the old canvas floats collided with card headers). -->
+                        <Button x:Name="CardsButton" Content="▦ CARDS"
+                                Style="{StaticResource HeaderChipButton}"
+                                Visibility="{Binding IsOverviewPage, Converter={StaticResource BoolToVisibility}}"
+                                Padding="10,6" Margin="0,0,10,0"
+                                FontFamily="{StaticResource MonoFont}" FontSize="9.5" FontWeight="SemiBold"
+                                ToolTip="Show or hide cards - a closed card comes back exactly where you left it"
+                                Click="CardsButton_Click" />
+                        <Popup x:Name="CardsPopup" StaysOpen="False" AllowsTransparency="True"
+                               Placement="Bottom" PlacementTarget="{Binding ElementName=CardsButton}">
+                            <Border Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="12,8" MinWidth="230">
+                                <StackPanel x:Name="CardsPanel" />
+                            </Border>
+                        </Popup>
+                        <Button x:Name="HeaderResetButton" Content="⟲ RESET LAYOUT"
+                                Style="{StaticResource HeaderChipButton}"
+                                Visibility="{Binding IsOverviewPage, Converter={StaticResource BoolToVisibility}}"
+                                Padding="10,6" Margin="0,0,10,0"
+                                FontFamily="{StaticResource MonoFont}" FontSize="9.5" FontWeight="SemiBold"
+                                ToolTip="Restore the default card arrangement" />
+                        <Border Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="10,6">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding SelfFootprint}" Foreground="{DynamicResource MutedBrush}"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="10.5" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <ContentControl Grid.Row="1" Content="{Binding SelectedNav.Page}" Margin="24,0,24,18" />
+            </Grid>
+        </Grid>
+
+        <!-- Status bar -->
+        <Border Grid.Row="2" Background="{DynamicResource DeepBrush}"
+                BorderBrush="{DynamicResource BorderSoftBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="20,0,20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding SelectedNav.Page.Message}" Foreground="{DynamicResource SubtleBrush}"
+                           FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding UptimeText}" Foreground="{DynamicResource MutedBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="10" VerticalAlignment="Center" />
+                    <TextBlock Text="·" Foreground="{DynamicResource SubtleBrush}" Margin="10,0" />
+                    <TextBlock Text="{Binding FleetText}" Foreground="{DynamicResource MutedBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="10" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="RACKSTER 1.1 · ADVANCED SYSTEM MONITOR" Foreground="{DynamicResource SubtleBrush}"
+                           FontFamily="{StaticResource MonoFont}" FontSize="9.5" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Margin="16,0" />
+                <TextBlock Grid.Column="3" Text="{Binding TimestampText}" Foreground="{DynamicResource MutedBrush}"
+                           FontFamily="{StaticResource MonoFont}" FontSize="10.5" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        </Grid>
+    </controls:AdaptiveViewbox>
+</Window>

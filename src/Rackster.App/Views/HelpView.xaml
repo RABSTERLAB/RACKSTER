@@ -1,0 +1,223 @@
+<UserControl x:Class="Rackster.App.Views.HelpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        In-app user guide (the user's request: explain how things work and how to
+        change them). Static content - no bindings beyond the page chrome.
+        Resource rule (P10 lesson): only app-level StaticResources (KickerText,
+        MonoFont) and DynamicResource brushes - resolvable from any host.
+    -->
+    <UserControl.Resources>
+        <Style x:Key="HelpKicker" TargetType="TextBlock" BasedOn="{StaticResource KickerText}">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Margin" Value="0,20,0,5" />
+        </Style>
+        <Style x:Key="HelpTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="14.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Margin" Value="0,0,0,7" />
+        </Style>
+        <Style x:Key="HelpBody" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="LineHeight" Value="17.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,3" />
+        </Style>
+        <Style x:Key="HelpStrong" TargetType="Run">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,20,10">
+        <StackPanel MaxWidth="1020" HorizontalAlignment="Left">
+
+            <TextBlock Style="{StaticResource HelpBody}" FontSize="12.5" Margin="0,2,0,6">
+                Rackster reads your machine live - every gauge, every number. It detects what the PC
+                actually has (no per-model setup), and when a sensor does not exist it says so with an
+                honest dash instead of inventing a value. This guide explains each page and every way
+                to change how the app looks and behaves.
+            </TextBlock>
+
+            <!-- 01 -->
+            <TextBlock Text="01 · THE PAGES" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="What lives behind the sidebar" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">OVERVIEW</Run> — the live dashboard: CPU, RAM, GPUs, network, disks, DRAM bandwidth, per-core matrix, thermal rails and fan tiles as rearrangeable cards.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">THERMAL</Run> — one analog dial per temperature sensor plus power-rail shafts (wattage per rail). Dials ease to live values; needles and rails follow your accent colour.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">FANS</Run> — live fan speeds (RPM). Readings only - Rackster never controls fans.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">DISKS</Run> — SMART health per drive: status, temperature / wear / power-on hours where the drive exposes them, serial number and firmware.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">PROCESSES</Run> — task control: per-process CPU / memory, tree view, sort and stop.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">NETWORK</Run> — throughput, active endpoints and DNS-resolved connections.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">MEMORY</Run> — RAM usage plus measured DRAM bandwidth.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">SERVICES</Run> — system daemons and their state.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">SYSTEM</Run> — the hardware facts: board, CPU, GPUs, firmware, drives.
+            </TextBlock>
+
+            <!-- 02 -->
+            <TextBlock Text="02 · OVERVIEW CARDS" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Move, close, tear off" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">Drag</Run> a card by its header to rearrange it - your arrangement is remembered across launches.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">✕</Run> in a card header closes it; the <Run Style="{StaticResource HelpStrong}">CARDS</Run> menu in the app header brings any closed card back.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">↗</Run> tears a card off into its own window - drag it to any monitor and maximize it to fill the screen. It stays live.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                The <Run Style="{StaticResource HelpStrong}">reset chip</Run> in the app header restores the default arrangement.
+            </TextBlock>
+
+            <!-- 03 -->
+            <TextBlock Text="03 · VISUAL STYLES" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Change how each card renders" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                The small switcher in the top-right corner of the <Run Style="{StaticResource HelpStrong}">RAM</Run>, <Run Style="{StaticResource HelpStrong}">CPU</Run> and <Run Style="{StaticResource HelpStrong}">NET</Run> cards
+                opens ten visualizations. Try <Run Style="{StaticResource HelpStrong}">Neon Dial</Run> for a calibrated instrument,
+                or choose ring donut · segmented bar · sparkline area · minimal digital · tach cluster · mirrored wave · oscilloscope CRT · hex matrix · dot matrix.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                The CPU Matrix defaults to <Run Style="{StaticResource HelpStrong}">Core Deck</Run>: one meter per logical processor,
+                mean load, the busiest processor now, and a count above 10%. Hover any tile for its exact load and recent peak.
+                Choose CPU Timeline for the recent heatmap; its newest sample is at the bottom, and hovering identifies the processor and reading.
+                Spectrum bars · core terrain · honeycomb are still available. The
+                thermal cards have three (mini dials · horizontal bars · sparkline strips). Your choice per card is
+                remembered - pick once, it sticks.
+            </TextBlock>
+
+            <!-- 04 -->
+            <TextBlock Text="04 · APPEARANCE" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Change skins, colours, fonts and frames" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">⚙ → APPEARANCE</Run> opens a dedicated window beside the settings menu. Everything in it applies <Run Style="{StaticResource HelpStrong}">live</Run> - no restart:
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">SKIN</Run> — seven full presets (tactical, midnight, nebula, phosphor, ember, arctic …).
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">ACCENT</Run> — the app's signature colour. Gauges, needles, power rails and highlights follow it.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">DISPLAY FACE</Run> — the display font used for numbers and titles.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">COLOR THEME</Run> — apply a skin plus two highlight colours. Try
+                <Run Style="{StaticResource HelpStrong}">Ion Storm</Run> for acid lime and ultraviolet, or Synthwave for pink and cyan.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">CARD FRAME</Run> — card chrome: telemetry borders, borderless HUD, or glass.
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">COLOR FINE-TUNE</Run> — tap a role chip (accent, background, text …), then tap a palette colour to
+                re-skin that exact role. <Run Style="{StaticResource HelpStrong}">⟲ DEFAULT</Run> restores any role to its skin value.
+            </TextBlock>
+
+            <!-- 05 -->
+            <TextBlock Text="05 · ALERTS" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Toast + sound when temperatures go critical" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                Thresholds: CPU 85 °C · GPU core 88 °C · hot spots 97 °C. Cross one and a toast slides in bottom-right
+                with a sound; it fires once per event (no spam) and clears when the temperature settles.
+                <Run Style="{StaticResource HelpStrong}">TEST ALERT</Run> in ⚙ proves the pipeline; <Run Style="{StaticResource HelpStrong}">ALERTS</Run> toggles it off.
+            </TextBlock>
+
+            <!-- 06 -->
+            <TextBlock Text="06 · SESSION LOG" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="A rolling flight recorder" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                Rackster buffers one row per second (~4 hours) of CPU, memory, GPUs, network, disks and DRAM.
+                <Run Style="{StaticResource HelpStrong}">⚙ → EXPORT SESSION CSV</Run> writes a human-readable session report
+                (sections, averages, maxima with timestamps) plus a raw CSV companion for spreadsheets.
+            </TextBlock>
+
+            <!-- 07 -->
+            <TextBlock Text="07 · MINI HUD" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Vitals without opening the app" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">Ctrl + Alt + H</Run> toggles an always-on-top strip: CPU, GPU, RAM and network at a glance.
+                The <Run Style="{StaticResource HelpStrong}">START UP</Run> toggle in ⚙ launches Rackster with Windows.
+            </TextBlock>
+
+            <!-- 08 -->
+            <TextBlock Text="08 · WEB DASHBOARD" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Watch the machine from a phone or another PC" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">⚙ → WEB DASHBOARD</Run>: switch it on and Rackster shows a URL, a QR code and COPY URL.
+                The dashboard is live gauges and strips at 1 Hz. The PC itself opens it friction-free; other devices
+                use the token in the URL (the QR encodes it).
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                It is served over HTTPS with Rackster's own local certificate authority. For a phone, install
+                <Run Style="{StaticResource HelpStrong}">rackster-ca.cer</Run> once (from <Run FontFamily="{StaticResource MonoFont}">%LocalAppData%\Rackster\webcert</Run>),
+                then enable full trust for "Rackster Local CA" in the phone's certificate settings - after that the QR scan opens clean.
+            </TextBlock>
+
+            <!-- 09 -->
+            <TextBlock Text="09 · SETTINGS FILE" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Back up or move your whole setup" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">⚙ → SETTINGS FILE → EXPORT</Run> writes every setting - skin, colours, fonts, card layout, presets,
+                toggles, dashboard - to one JSON file. <Run Style="{StaticResource HelpStrong}">IMPORT</Run> loads it on this or another PC
+                (restart Rackster to apply it fully).
+            </TextBlock>
+
+            <!-- 10 -->
+            <TextBlock Text="10 · SHORTCUTS &amp; TRICKS" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="The quick reference" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                <Run Style="{StaticResource HelpStrong}">Ctrl + Alt + H</Run> mini HUD · <Run Style="{StaticResource HelpStrong}">drag</Run> a card to move it ·
+                <Run Style="{StaticResource HelpStrong}">↗</Run> tear off to its own window · <Run Style="{StaticResource HelpStrong}">✕</Run> close a card (CARDS menu restores) ·
+                <Run Style="{StaticResource HelpStrong}">⚙</Run> functional settings · <Run Style="{StaticResource HelpStrong}">⚙ → APPEARANCE</Run> looks.
+            </TextBlock>
+
+            <!-- 11 -->
+            <TextBlock Text="11 · HONEST DATA" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="Why you sometimes see a dash" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                Rackster never fakes a reading. A dash means that sensor is not exposed by this machine's hardware or
+                drivers - e.g. some NVMe drives publish no temperature or wear figures. Everything shown is measured.
+                Disk health is assembled from several Windows sources at once, so drives still report status even when
+                individual attributes are missing.
+            </TextBlock>
+
+            <!-- 12 -->
+            <TextBlock Text="12 · LOGS &amp; TROUBLESHOOTING" Style="{StaticResource HelpKicker}" />
+            <TextBlock Text="When something looks wrong" Style="{StaticResource HelpTitle}" />
+            <TextBlock Style="{StaticResource HelpBody}">
+                Diagnostic logs live in <Run FontFamily="{StaticResource MonoFont}">%LocalAppData%\Rackster</Run>:
+                crash.log (unexpected errors), web-dashboard.log (server + certificate events),
+                disk-health-diagnostics.log (how disk health was resolved), fit-diagnostics.log (window geometry).
+            </TextBlock>
+            <TextBlock Style="{StaticResource HelpBody}">
+                Only one Rackster runs at a time - launching it again shows a toast and brings the running window
+                forward instead of opening a duplicate. The app runs elevated so every sensor is readable; that is
+                required, not a misconfiguration.
+            </TextBlock>
+
+            <Border Height="1" Background="{DynamicResource BorderSoftBrush}" Margin="0,22,0,0" />
+            <TextBlock Text="RACKSTER · BUILT BY RABSTER LAB" Style="{StaticResource HelpKicker}" Margin="0,10,0,4" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

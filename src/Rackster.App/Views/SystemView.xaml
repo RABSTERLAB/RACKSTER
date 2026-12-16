@@ -1,0 +1,133 @@
+<UserControl x:Class="Rackster.App.Views.SystemView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Rackster.App.Controls"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <!-- Thermal array, cooling and volumes moved to the dedicated
+                 Thermal / Fans / Disks pages — this page is the platform inventory.
+                 Every section collapses so the page fits any screen. -->
+
+            <!-- PLATFORM (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="PLATFORM" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding MachineName}" Foreground="{DynamicResource SubtleBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="9"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <StackPanel Margin="0,2,0,0">
+                    <Grid Margin="0,4,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{Binding CpuName}" FontFamily="{DynamicResource DisplayFont}" FontSize="20"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding CpuVendor}" Foreground="{DynamicResource SubtleBrush}" FontSize="10" />
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource BorderSoftBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="10,6">
+                            <TextBlock Text="{Binding ElevationText}" Style="{StaticResource KickerText}"
+                                       FontSize="9" Foreground="{DynamicResource AccentBrush}" />
+                        </Border>
+                    </Grid>
+                    <UniformGrid Columns="5" Margin="0,14,0,0">
+                        <StackPanel>
+                            <TextBlock Text="CORES" Style="{StaticResource KickerText}" FontSize="8" />
+                            <TextBlock Text="{Binding CoreText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding CoreText}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="CPU CLOCK" Style="{StaticResource KickerText}" FontSize="8" />
+                            <TextBlock Text="{Binding ClockText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ClockText}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="INSTALLED RAM" Style="{StaticResource KickerText}" FontSize="8" />
+                            <TextBlock Text="{Binding TotalMemoryText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding TotalMemoryText}" />
+                            <TextBlock Text="{Binding RamConfigText}" Foreground="{DynamicResource SubtleBrush}" FontSize="9"
+                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding RamConfigText}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="THEORETICAL PEAK" Style="{StaticResource KickerText}" FontSize="8" />
+                            <TextBlock Text="{Binding PeakBandwidthText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding PeakBandwidthText}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="OS" Style="{StaticResource KickerText}" FontSize="8" />
+                            <TextBlock Text="{Binding OsText}" FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding OsText}" />
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Expander>
+
+            <!-- CORE UTILIZATION heatmap (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="CORE UTILIZATION · LIVE HISTORY" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding Cores.Count, StringFormat='{}{0} CORES · NEWEST AT BOTTOM'}"
+                                   Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <controls:HeatmapGrid Margin="0,10,0,0" Height="220"
+                                      Rows="{Binding CoreHistoryRows}" Depth="60" Gap="1" MaxValue="100" />
+            </Expander>
+
+            <!-- MEMORY MODULES (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <TextBlock Text="MEMORY MODULES" Style="{StaticResource KickerText}" />
+                </Expander.Header>
+                <DataGrid Margin="0,10,0,0" ItemsSource="{Binding Modules}" CanUserSortColumns="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="SLOT" Binding="{Binding Locator}" Width="120" />
+                        <DataGridTextColumn Header="BANK / CHANNEL" Binding="{Binding Bank}" Width="150" />
+                        <DataGridTextColumn Header="SIZE" Binding="{Binding SizeText}" Width="90" 
+                                             HeaderStyle="{StaticResource NumHeader}" ElementStyle="{StaticResource NumCell}" />
+                        <DataGridTextColumn Header="SPEED" Binding="{Binding SpeedText}" Width="90" 
+                                             HeaderStyle="{StaticResource NumHeader}" ElementStyle="{StaticResource NumCell}" />
+                        <DataGridTextColumn Header="TYPE" Binding="{Binding TypeText}" Width="90" />
+                        <DataGridTextColumn Header="PART" Binding="{Binding PartNumber}" Width="*" />
+                        <DataGridTextColumn Header="VENDOR" Binding="{Binding Manufacturer}" Width="120" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Expander>
+
+            <!-- NETWORK INTERFACES (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <TextBlock Text="NETWORK INTERFACES" Style="{StaticResource KickerText}" />
+                </Expander.Header>
+                <DataGrid Margin="0,10,0,0" ItemsSource="{Binding Adapters}" CanUserSortColumns="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="INTERFACE" Binding="{Binding Name}" Width="*" />
+                        <DataGridTextColumn Header="STATE" Binding="{Binding Status}" Width="80" />
+                        <DataGridTextColumn Header="LINK" Binding="{Binding LinkText}" Width="80" />
+                        <DataGridTextColumn Header="SENT" Binding="{Binding SentRateText}" Width="85" 
+                                             HeaderStyle="{StaticResource NumHeader}" ElementStyle="{StaticResource NumCell}" />
+                        <DataGridTextColumn Header="RECV" Binding="{Binding RecvRateText}" Width="85" 
+                                             HeaderStyle="{StaticResource NumHeader}" ElementStyle="{StaticResource NumCell}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Expander>
+
+            <!-- OPERATOR (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}">
+                <Expander.Header>
+                    <TextBlock Text="OPERATOR" Style="{StaticResource KickerText}" />
+                </Expander.Header>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <TextBlock Text="{Binding UserName}" Foreground="{DynamicResource MutedBrush}" FontSize="11" />
+                    <TextBlock Text=" · " Foreground="{DynamicResource SubtleBrush}" />
+                    <TextBlock Text="{Binding MachineName}" Foreground="{DynamicResource MutedBrush}" FontSize="11" />
+                    <TextBlock Text=" · " Foreground="{DynamicResource SubtleBrush}" />
+                    <TextBlock Text="{Binding ElevationText}" Foreground="{DynamicResource AccentBrush}" FontSize="11" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

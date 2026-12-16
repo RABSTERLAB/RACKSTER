@@ -1,0 +1,17 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+
+  <!--
+    Rackster MSI installer project.
+    Build:  dotnet build Rackster.Installer.wixproj -c Release
+    (or the one-shot installer\build-installer.ps1, which publishes the
+    self-contained payload, regenerates Rackster.wxs and builds this project.)
+
+    WixToolset.Sdk compiles every .wxs in this folder; the UI extension
+    (WixUI_InstallDir wizard) comes from NuGet, which is the supported
+    way to provide extensions to WiX v6.
+  -->
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+  </ItemGroup>
+
+</Project>

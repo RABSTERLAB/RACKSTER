@@ -1,0 +1,44 @@
+# Build output
+dist/
+out/
+publish/
+public-build/
+bin/
+obj/
+native/bin/
+
+# Binary artifacts
+*.dll
+*.exe
+*.pdb
+*.cache
+*.ilk
+*.obj
+*.exp
+*.lib
+
+# Installer output (the .wxs is generated from the payload by build-installer.ps1)
+*.msi
+*.wixobj
+*.wixpdb
+installer/Rackster.wxs
+
+# Editor / backup files
+*.bak
+*.old
+*.tmp
+*~
+.vs/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Runtime output
+self-test.txt
+crash.log
+
+# Local logs
+*_log.txt

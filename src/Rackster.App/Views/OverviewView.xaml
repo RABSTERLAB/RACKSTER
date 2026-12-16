@@ -1,0 +1,1324 @@
+<UserControl x:Class="Rackster.App.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Rackster.App.Controls"
+             mc:Ignorable="d">
+    <!-- Rearrangeable cockpit: every card is a LayoutCard on a Canvas — the bottom-left
+         ✥ grip moves it, the bottom-right grip resizes it (the card surface itself is
+         inert, the user 2026-12-10); the arrangement persists across
+         launches and the RESET chip restores the defaults. Widths remap proportionally
+         with the canvas, heights live in the 940-unit design space, and the
+         AdaptiveViewbox scales the whole page to any window/screen without letterbox. -->
+    <UserControl.Resources>
+        <Style x:Key="OverviewStatusSurface" TargetType="Border" BasedOn="{StaticResource HudStrip}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="Margin" Value="8" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style x:Key="OverviewStatusText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- GPU sub-panel as a keyed RESOURCE template (the pattern ThermalView uses for its
+             adaptive gauge grid). An inline DataTemplate paired with a UniformGrid ItemsPanel
+             trips XAML compiler error MC4102; a resource template compiles cleanly. One
+             sub-panel per detected GPU — name, core clock, VRAM clock, VRAM-usage pie. -->
+        <DataTemplate x:Key="GpuCard">
+            <Viewbox Stretch="Uniform">
+            <Grid Margin="0,0,16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:DonutChart Grid.Column="0" Width="108" Height="108" VerticalAlignment="Center"
+                                     GaugeValue="{Binding VramPercent}" MaxValue="100"
+                                     SegmentBrush0="{DynamicResource AccentBrush}"
+                                     ThicknessRatio="0.24"
+                                     TrackBrush="{DynamicResource TrackBrush}"
+                                     CenterText="{Binding VramPercentText}"
+                                     CenterSubText="VRAM"
+                                     CenterBrush="{DynamicResource TextBrush}"
+                                     CenterSubBrush="{DynamicResource MutedBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                               FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Margin="0,0,0,8" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="CORE" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CoreClockText}" Foreground="{DynamicResource AccentBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="13" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="VRAM CLK" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding MemClockText}" Foreground="{DynamicResource BlueBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="13" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="USAGE" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding VramText}" Foreground="{DynamicResource MutedBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+
+        <!-- GPU segmented-bar variant sub-panel: name, VRAM-usage segmented bar with the
+             percent readout beside it, and the clock/usage stats below. Scalar DPs only —
+             MC4102-safe inside a DataTemplate. -->
+        <DataTemplate x:Key="GpuBarCard">
+            <Viewbox Stretch="Uniform">
+            <Grid Margin="0,0,16,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}"
+                           FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <Grid Grid.Row="1" Margin="0,8,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:SegmentedBar Height="16" Value="{Binding VramPercent}" MaxValue="100"
+                                           SegmentCount="30" FillBrush="{DynamicResource AccentBrush}"
+                                           TrackBrush="{DynamicResource TrackBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding VramPercentText}" Foreground="{DynamicResource AccentBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold"
+                               VerticalAlignment="Center" Margin="10,0,0,0" />
+                </Grid>
+                <StackPanel Grid.Row="2">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                        <TextBlock Text="CORE" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CoreClockText}" Foreground="{DynamicResource AccentBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                        <TextBlock Text="VRAM CLK" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding MemClockText}" Foreground="{DynamicResource BlueBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="USAGE" Style="{StaticResource KickerText}" FontSize="8" Width="56" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding VramText}" Foreground="{DynamicResource MutedBrush}"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="10" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+                </Grid>
+            </Viewbox>
+        </DataTemplate>
+    </UserControl.Resources>
+    <controls:AdaptiveViewbox Stretch="Uniform">
+        <Grid>
+            <!-- The layout-reset chip lives in the shell header (top-right corner,
+                 beside the self-footprint pill) — no float over the canvas anymore. -->
+            <Canvas x:Name="CardsCanvas">
+
+                <!-- MEM.01 // MEMORY CORE -->
+                <controls:LayoutCard x:Name="CardMem" CardId="mem" AutomationProperties.Name="MEM CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding MemAlertLevel}"
+                                     Canvas.Left="0" Canvas.Top="0" Width="430" Height="300">
+                    <controls:ChamferedBorder Chamfer="16" Glow="{DynamicResource CardGlowOn}" Reticles="{DynamicResource CardReticlesOn}"
+                                              FrameFill="{DynamicResource CardSurfaceBrush}" FrameStroke="{DynamicResource CardEdgeBrush}"
+                                              GlowColor="{DynamicResource AccentBrush}">
+                        <!-- Uniform-scaling surface: content lays out at its pinned size and
+                             scales with the card in BOTH directions - grows to fill on resize
+                             up, shrinks to fit on resize down. The gauge row is a star row and
+                             the gauges are Viewbox-wrapped so they never crop at the pin. -->
+                        <controls:CardSurface>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="MEM.01" Foreground="{DynamicResource AccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="// MEMORY CORE" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <TextBlock Text="RAM / COMPOSITION" Foreground="{DynamicResource SubtleBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding MemStyle.Styles}" Current="{Binding MemStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Grid.Row="1" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Grid.Column="1">
+                                    <!-- radial-arc (default): segmented radial gauge + centre readout -->
+                                    <Grid Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=radial-arc}">
+                                        <Viewbox>
+                                        <controls:RadialGauge Width="190" Height="190" HorizontalAlignment="Center"
+                                                              Face="Neon" PercentScale="True" HasReading="{Binding HasTelemetry}"
+                                                              Value="{Binding MemoryCard.Progress}"
+                                                              Stroke="{DynamicResource AccentBrush}"
+                                                              Track="{DynamicResource TrackBrush}"
+                                                              HeatScale="True"
+                                                              ShowTicks="True" TickBrush="{DynamicResource TickBrush}" />
+                                        </Viewbox>
+                                        <!-- Readout sits in the bottom gap of the 270° sweep, matching the
+                                             CPU card's radial arc (the user, 2026-12-10): number BELOW the gauge
+                                             face, clear of the arc ends. -->
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10">
+                                            <TextBlock Text="{Binding MemoryCard.ValueText}" FontFamily="{StaticResource MonoFont}"
+                                                       FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="RAM LOAD" Style="{StaticResource KickerText}" FontSize="9"
+                                                       HorizontalAlignment="Center" Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- ring-donut: 360° ring + bold centred telemetry -->
+                                    <Viewbox Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=ring-donut}">
+                                    <controls:DonutChart Width="178" Height="178" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                         GaugeValue="{Binding MemoryCard.Progress}" MaxValue="100"
+                                                         SegmentBrush0="{DynamicResource AccentBrush}" ThicknessRatio="0.22"
+                                                         TrackBrush="{DynamicResource TrackBrush}"
+                                                         CenterText="{Binding MemoryCard.ValueText}" CenterSubText="RAM LOAD %"
+                                                         CenterBrush="{DynamicResource TextBrush}" CenterSubBrush="{DynamicResource MutedBrush}" />
+                                    </Viewbox>
+                                    <!-- segmented-bar: LED-style segmented power bar + readout -->
+                                    <StackPanel VerticalAlignment="Center"
+                                                Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=segmented-bar}">
+                                        <controls:SegmentedBar Height="40" Value="{Binding MemoryCard.Progress}" MaxValue="100"
+                                                               PeakValue="{Binding MemoryCard.Peak}"
+                                                               SegmentCount="26" FillBrush="{DynamicResource AccentBrush}"
+                                                               TrackBrush="{DynamicResource TrackBrush}"
+                                                               PeakBrush="{DynamicResource AmberBrush}" />
+                                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="26" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" Margin="0,10,0,0">
+                                            <Run Text="{Binding MemoryCard.ValueText}" /><Run Text="%" FontSize="15" Foreground="{DynamicResource AccentBrush}" />
+                                        </TextBlock>
+                                        <TextBlock Text="RAM LOAD" Style="{StaticResource KickerText}" FontSize="8"
+                                                   HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <!-- sparkline-area: hero numeric readout. The rolling area graph is the
+                                         full-width trend strip below (Row 2), which this variant lets expand —
+                                         no cramped in-column graph and no stroke crushed through the number. -->
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=sparkline-area}">
+                                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center">
+                                            <Run Text="{Binding MemoryCard.ValueText}" /><Run Text="%" FontSize="18" Foreground="{DynamicResource AccentBrush}" />
+                                        </TextBlock>
+                                        <TextBlock Text="RAM LOAD · LIVE 60s" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <!-- minimal-digital: oversized HUD numeric + corner brackets + micro sparkline -->
+                                    <controls:MinimalDigital Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=minimal-digital}"
+                                                             MinHeight="120"
+                                                             ValueText="{Binding MemoryCard.ValueText}" UnitText="{Binding MemoryCard.UnitText}"
+                                                             LabelText="RAM LOAD" Values="{Binding MemValues}" MaxValue="100"
+                                                             TextBrush="{DynamicResource TextBrush}" UnitBrush="{DynamicResource AccentBrush}"
+                                                             LabelBrush="{DynamicResource MutedBrush}" AccentBrush="{DynamicResource AccentBrush}"
+                                                             TrackBrush="{DynamicResource TrackBrush}" />
+                                    <!-- Stage C (P8): five new renderers, same data bindings as the styles above. -->
+                                    <controls:TachCluster Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=tach-cluster}"
+                                                          MinHeight="140"
+                                                          Value="{Binding MemoryCard.Progress}" MaxValue="100"
+                                                          ValueText="{Binding MemoryCard.ValueText}" UnitText="{Binding MemoryCard.UnitText}"
+                                                          LabelText="RAM LOAD"
+                                                          AccentBrush="{DynamicResource AccentBrush}" TextBrush="{DynamicResource TextBrush}"
+                                                          MutedBrush="{DynamicResource MutedBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                          DangerBrush="{DynamicResource DangerBrush}" />
+                                    <controls:MirroredWave Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=mirrored-wave}"
+                                                           MinHeight="110" Values="{Binding MemValues}" MaxValue="100"
+                                                           LabelText="RAM LOAD · LIVE 60s"
+                                                           AccentBrush="{DynamicResource AccentBrush}" FillBrush="{DynamicResource AccentSoftBrush}"
+                                                           TrackBrush="{DynamicResource TrackBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                                    <controls:OscilloscopeCrt Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=oscilloscope-crt}"
+                                                              MinHeight="120" Values="{Binding MemValues}" MaxValue="100"
+                                                              ValueText="{Binding MemoryCard.ValueText}" LabelText="RAM LOAD · SWEEP"
+                                                              TraceBrush="{DynamicResource AccentBrush}" GridBrush="{DynamicResource GridLineBrush}"
+                                                              LabelBrush="{DynamicResource MutedBrush}" />
+                                    <controls:HexMatrix Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=hex-matrix}"
+                                                        MinHeight="96" Value="{Binding MemoryCard.Progress}" MaxValue="100"
+                                                        ValueText="{Binding MemoryCard.ValueText}" UnitText="{Binding MemoryCard.UnitText}"
+                                                        LabelText="RAM LOAD" CellCount="14"
+                                                        AccentBrush="{DynamicResource AccentBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                        TextBrush="{DynamicResource TextBrush}" MutedBrush="{DynamicResource MutedBrush}" />
+                                    <controls:DotMatrix Visibility="{Binding MemStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=dot-matrix}"
+                                                        MinHeight="84" ValueText="{Binding MemoryCard.ValueText}" UnitText="{Binding MemoryCard.UnitText}"
+                                                        LabelText="RAM LOAD"
+                                                        DotBrush="{DynamicResource AccentBrush}" FaintBrush="{DynamicResource TrackBrush}"
+                                                        TextBrush="{DynamicResource TextBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                                </Grid>
+                                <!-- Overclocker hero: RAM transfer speed + generation, paired with usage so
+                                     capacity pressure and memory overclock speed read from across the room.
+                                     Outside the gauge column so it survives every visualization style. -->
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="18,0,0,0">
+                                    <TextBlock Text="RAM SPEED" Style="{StaticResource KickerText}" FontSize="8" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding RamSpeedHeroText}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="30" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="{Binding RamSpeedUnitText}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="12" FontWeight="SemiBold" VerticalAlignment="Bottom"
+                                                   Margin="5,0,0,5" Foreground="{DynamicResource AccentBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding RamTypeText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="10" Margin="0,5,0,0"
+                                               Foreground="{DynamicResource MutedBrush}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <controls:Sparkline InstrumentTrace="True" Grid.Row="2" MinHeight="28" VerticalAlignment="Stretch" Margin="0,8,0,8"
+                                                Values="{Binding MemValues}" MaxValue="100"
+                                                Stroke="{DynamicResource AccentBrush}"
+                                                Fill="{DynamicResource AccentSoftBrush}"
+                                                GridBrush="{DynamicResource GridLineBrush}" />
+
+                            <!-- RAM CAPACITY big-font readout (the user, 2026-12-10): used /
+                                 available / total at 20px - the old 9.5px sub-line was
+                                 unreadable from across the room. White = live figures,
+                                 muted = static context. -->
+                            <Grid Grid.Row="3" Margin="0,8,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="USED" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding RamUsedBigText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="AVAILABLE" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding RamAvailBigText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="TOTAL" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding RamTotalBigText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                        </controls:CardSurface>
+                    </controls:ChamferedBorder>
+                </controls:LayoutCard>
+
+                <!-- SYS.01 // CPU CORE -->
+                <controls:LayoutCard x:Name="CardCpu" CardId="cpu" AutomationProperties.Name="CPU CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding CpuAlertLevel}"
+                                     Canvas.Left="445" Canvas.Top="0" Width="630" Height="320">
+                    <controls:ChamferedBorder Chamfer="16" Glow="{DynamicResource CardGlowOn}" Reticles="{DynamicResource CardReticlesOn}"
+                                              FrameFill="{DynamicResource CardSurfaceBrush}" FrameStroke="{DynamicResource CardEdgeBrush}"
+                                              GlowColor="{DynamicResource AccentBrush}">
+                        <controls:CardSurface>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="SYS.01" Foreground="{DynamicResource AccentBrush}"
+                                                   FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="// CPU CORE" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <!-- CPU model name restored to the Overview (the user, 2026-12-16):
+                                         replaces the redundant "CPU / LIVE TELEMETRY" line (the right
+                                         group already carries the LIVE TELEMETRY label). The * column
+                                         + ellipsis keeps it clear of the header buttons at any card width. -->
+                                    <TextBlock Text="{Binding CpuNameText}" Foreground="{DynamicResource SubtleBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding CpuNameText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <Ellipse Width="5" Height="5" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="LIVE TELEMETRY" Foreground="{DynamicResource SubtleBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding CpuStyle.Styles}" Current="{Binding CpuStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Grid.Row="1" Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Grid.Column="1">
+                                    <!-- radial-arc (default): segmented radial gauge + needle + bottom readout -->
+                                    <Grid Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=radial-arc}">
+                                        <Viewbox>
+                                        <controls:RadialGauge Width="214" Height="214" HorizontalAlignment="Center"
+                                                              Face="Neon" PercentScale="True" HasReading="{Binding HasTelemetry}"
+                                                              Value="{Binding CpuCard.Progress}"
+                                                              Stroke="{DynamicResource AccentBrush}"
+                                                              Track="{DynamicResource TrackBrush}"
+                                                              HeatScale="True"
+                                                              ShowTicks="True" TickBrush="{DynamicResource TickBrush}"
+                                                              ShowNeedle="True" NeedleBrush="{DynamicResource TextBrush}" />
+                                        </Viewbox>
+                                        <!-- Digital readout sits in the bottom gap, clear of the needle sweep. -->
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding CpuCard.ValueText}" FontFamily="{StaticResource MonoFont}"
+                                                       FontSize="33" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="TOTAL LOAD %" Style="{StaticResource KickerText}" FontSize="9"
+                                                       HorizontalAlignment="Center" Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- ring-donut: 360° ring + bold centred telemetry -->
+                                    <Viewbox Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=ring-donut}">
+                                    <controls:DonutChart Width="196" Height="196" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                         GaugeValue="{Binding CpuCard.Progress}" MaxValue="100"
+                                                         SegmentBrush0="{DynamicResource AccentBrush}" ThicknessRatio="0.22"
+                                                         TrackBrush="{DynamicResource TrackBrush}"
+                                                         CenterText="{Binding CpuCard.ValueText}" CenterSubText="TOTAL LOAD %"
+                                                         CenterBrush="{DynamicResource TextBrush}" CenterSubBrush="{DynamicResource MutedBrush}" />
+                                    </Viewbox>
+                                    <!-- segmented-bar: LED-style segmented power bar + readout -->
+                                    <StackPanel VerticalAlignment="Center"
+                                                Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=segmented-bar}">
+                                        <controls:SegmentedBar Height="44" Value="{Binding CpuCard.Progress}" MaxValue="100"
+                                                               PeakValue="{Binding CpuCard.Peak}"
+                                                               SegmentCount="28" FillBrush="{DynamicResource AccentBrush}"
+                                                               TrackBrush="{DynamicResource TrackBrush}"
+                                                               PeakBrush="{DynamicResource AmberBrush}" />
+                                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="28" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" Margin="0,10,0,0">
+                                            <Run Text="{Binding CpuCard.ValueText}" /><Run Text="%" FontSize="16" Foreground="{DynamicResource AccentBrush}" />
+                                        </TextBlock>
+                                        <TextBlock Text="TOTAL LOAD" Style="{StaticResource KickerText}" FontSize="8"
+                                                   HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <!-- sparkline-area: hero numeric readout. The rolling area graph is the
+                                         full-width trend strip below (Row 2), which this variant lets expand —
+                                         no cramped in-column graph and no stroke crushed through the number. -->
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=sparkline-area}">
+                                        <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center">
+                                            <Run Text="{Binding CpuCard.ValueText}" /><Run Text="%" FontSize="18" Foreground="{DynamicResource AccentBrush}" />
+                                        </TextBlock>
+                                        <TextBlock Text="CPU LOAD · LIVE 60s" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <!-- minimal-digital: oversized HUD numeric + corner brackets + micro sparkline -->
+                                    <controls:MinimalDigital Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=minimal-digital}"
+                                                             MinHeight="120"
+                                                             ValueText="{Binding CpuCard.ValueText}" UnitText="{Binding CpuCard.UnitText}"
+                                                             LabelText="TOTAL LOAD" Values="{Binding CpuValues}" MaxValue="100"
+                                                             TextBrush="{DynamicResource TextBrush}" UnitBrush="{DynamicResource AccentBrush}"
+                                                             LabelBrush="{DynamicResource MutedBrush}" AccentBrush="{DynamicResource AccentBrush}"
+                                                             TrackBrush="{DynamicResource TrackBrush}" />
+                                    <!-- Stage C (P8): five new renderers, same data bindings as the styles above. -->
+                                    <controls:TachCluster Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=tach-cluster}"
+                                                          MinHeight="140"
+                                                          Value="{Binding CpuCard.Progress}" MaxValue="100"
+                                                          ValueText="{Binding CpuCard.ValueText}" UnitText="{Binding CpuCard.UnitText}"
+                                                          LabelText="TOTAL LOAD"
+                                                          AccentBrush="{DynamicResource AccentBrush}" TextBrush="{DynamicResource TextBrush}"
+                                                          MutedBrush="{DynamicResource MutedBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                          DangerBrush="{DynamicResource DangerBrush}" />
+                                    <controls:MirroredWave Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=mirrored-wave}"
+                                                           MinHeight="110" Values="{Binding CpuValues}" MaxValue="100"
+                                                           LabelText="TOTAL LOAD · LIVE 60s"
+                                                           AccentBrush="{DynamicResource AccentBrush}" FillBrush="{DynamicResource AccentSoftBrush}"
+                                                           TrackBrush="{DynamicResource TrackBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                                    <controls:OscilloscopeCrt Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=oscilloscope-crt}"
+                                                              MinHeight="120" Values="{Binding CpuValues}" MaxValue="100"
+                                                              ValueText="{Binding CpuCard.ValueText}" LabelText="TOTAL LOAD · SWEEP"
+                                                              TraceBrush="{DynamicResource AccentBrush}" GridBrush="{DynamicResource GridLineBrush}"
+                                                              LabelBrush="{DynamicResource MutedBrush}" />
+                                    <controls:HexMatrix Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=hex-matrix}"
+                                                        MinHeight="96" Value="{Binding CpuCard.Progress}" MaxValue="100"
+                                                        ValueText="{Binding CpuCard.ValueText}" UnitText="{Binding CpuCard.UnitText}"
+                                                        LabelText="TOTAL LOAD" CellCount="14"
+                                                        AccentBrush="{DynamicResource AccentBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                        TextBrush="{DynamicResource TextBrush}" MutedBrush="{DynamicResource MutedBrush}" />
+                                    <controls:DotMatrix Visibility="{Binding CpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=dot-matrix}"
+                                                        MinHeight="84" ValueText="{Binding CpuCard.ValueText}" UnitText="{Binding CpuCard.UnitText}"
+                                                        LabelText="TOTAL LOAD"
+                                                        DotBrush="{DynamicResource AccentBrush}" FaintBrush="{DynamicResource TrackBrush}"
+                                                        TextBrush="{DynamicResource TextBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                                </Grid>
+                                <!-- Overclocker hero: live clock, click the unit to toggle GHz/MHz, session peak.
+                                     Lives outside the gauge column so it survives every visualization style. -->
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="26,0,0,0">
+                                    <TextBlock Text="CPU CLOCK" Style="{StaticResource KickerText}" FontSize="8" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding CpuClockHeroText}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="40" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextBrush}" />
+                                        <Button Command="{Binding ToggleClockUnitCommand}" Cursor="Hand" ToolTip="Toggle GHz / MHz"
+                                                VerticalAlignment="Bottom" Margin="7,0,0,8"
+                                                Background="Transparent" BorderThickness="0" Padding="0">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="U" Background="Transparent" CornerRadius="4" Padding="3,1">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="U" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <TextBlock Text="{Binding CpuClockUnitText}" FontFamily="{StaticResource MonoFont}"
+                                                       FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding CpuClockPeakText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="10" Margin="0,5,0,0"
+                                               Foreground="{DynamicResource AmberBrush}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <controls:Sparkline InstrumentTrace="True" Grid.Row="2" MinHeight="28" VerticalAlignment="Stretch" Margin="0,8,0,8"
+                                                Values="{Binding CpuValues}" MaxValue="100"
+                                                Stroke="{DynamicResource AccentBrush}"
+                                                Fill="{DynamicResource AccentSoftBrush}"
+                                                GridBrush="{DynamicResource GridLineBrush}" />
+
+                            <UniformGrid Grid.Row="3" Columns="3" Margin="0,2,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="KERNEL" Style="{StaticResource KickerText}" FontSize="8" />
+                                    <TextBlock Text="{Binding CpuCard.SecondaryProgress, StringFormat={}{0:0.0}%}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="12" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="USER" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding CpuCard.TertiaryProgress, StringFormat={}{0:0.0}%}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Right">
+                                    <TextBlock Text="IDLE" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Right" />
+                                    <TextBlock Text="{Binding CpuIdleText}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="12" HorizontalAlignment="Right" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </UniformGrid>
+                        </Grid>
+                        </controls:CardSurface>
+                    </controls:ChamferedBorder>
+                </controls:LayoutCard>
+
+                <!-- NET.01 // NETWORK FLOW -->
+                <controls:LayoutCard x:Name="CardNet" CardId="net" AutomationProperties.Name="NET CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding NetAlertLevel}"
+                                     Canvas.Left="1088" Canvas.Top="0" Width="430" Height="300">
+                    <controls:ChamferedBorder Chamfer="16" Glow="{DynamicResource CardGlowOn}" Reticles="{DynamicResource CardReticlesOn}"
+                                              FrameFill="{DynamicResource CardSurfaceBrush}" FrameStroke="{DynamicResource CardEdgeBrush}"
+                                              GlowColor="{DynamicResource AccentBrush}">
+                        <controls:CardSurface>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="NET.01" Foreground="{DynamicResource AccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="// NETWORK FLOW" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <TextBlock Text="ADAPTER BUS" Foreground="{DynamicResource SubtleBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding NetStyle.Styles}" Current="{Binding NetStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Grid.Row="1" Margin="0,6,0,0">
+                                <!-- radial-arc (default): segmented radial gauge + centre readout -->
+                                <Grid Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=radial-arc}">
+                                    <Viewbox>
+                                    <controls:RadialGauge Width="190" Height="190" HorizontalAlignment="Center"
+                                                          Face="Neon" HasReading="{Binding HasTelemetry}"
+                                                          Value="{Binding NetworkUtilizationPercent}"
+                                                          MaxValue="{Binding NetworkArcScale}"
+                                                          Stroke="{DynamicResource BlueBrush}"
+                                                          Track="{DynamicResource TrackBrush}"
+                                                          ShowTicks="True" TickBrush="{DynamicResource TickBrush}" />
+                                    </Viewbox>
+                                    <!-- Readout sits in the bottom gap of the 270° sweep, matching the
+                                         CPU card's radial arc (the user, 2026-12-10). -->
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10">
+                                        <TextBlock Text="{Binding NetworkCard.ValueText}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{Binding NetworkArcShare, StringFormat={}{0:0.0}% of peak}"
+                                                   Foreground="{DynamicResource AccentBrush}" FontFamily="{StaticResource MonoFont}"
+                                                   FontSize="9" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                                <!-- ring-donut: 360° ring + bold centred telemetry -->
+                                <Viewbox Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=ring-donut}">
+                                <controls:DonutChart Width="178" Height="178" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     GaugeValue="{Binding NetworkUtilizationPercent}" MaxValue="{Binding NetworkArcScale}"
+                                                     SegmentBrush0="{DynamicResource AccentBrush}" ThicknessRatio="0.22"
+                                                     TrackBrush="{DynamicResource TrackBrush}"
+                                                     CenterText="{Binding NetworkCard.ValueText}" CenterSubText="of recent peak"
+                                                     CenterBrush="{DynamicResource TextBrush}" CenterSubBrush="{DynamicResource MutedBrush}" />
+                                </Viewbox>
+                                <!-- segmented-bar: LED-style segmented power bar + readout -->
+                                <StackPanel VerticalAlignment="Center"
+                                            Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=segmented-bar}">
+                                    <!-- No peak notch on NET: on the recent-peak autoscale the
+                                         notch would sit at ~80% forever (the peak IS the scale).
+                                         MEM/CPU keep theirs — their bars are fixed 0-100. -->
+                                    <controls:SegmentedBar Height="40" Value="{Binding NetworkUtilizationPercent}" MaxValue="{Binding NetworkArcScale}"
+                                                           SegmentCount="26" FillBrush="{DynamicResource AccentBrush}"
+                                                           TrackBrush="{DynamicResource TrackBrush}" />
+                                    <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="24" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" Margin="0,10,0,0">
+                                        <Run Text="{Binding NetworkCard.ValueText}" />
+                                    </TextBlock>
+                                    <TextBlock Text="of recent peak" Style="{StaticResource KickerText}" FontSize="8"
+                                               HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <!-- sparkline-area: hero numeric readout. The rolling area graph is the
+                                     full-width trend strip below (Row 2), which this variant lets expand. -->
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                            Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=sparkline-area}">
+                                    <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center">
+                                        <Run Text="{Binding NetworkCard.ValueText}" />
+                                    </TextBlock>
+                                    <TextBlock Text="THROUGHPUT · LIVE 60s" Style="{StaticResource KickerText}" FontSize="8" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                                </StackPanel>
+                                <!-- minimal-digital: oversized HUD numeric + corner brackets -->
+                                <controls:MinimalDigital Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=minimal-digital}"
+                                                         MinHeight="120"
+                                                         ValueText="{Binding NetworkCard.ValueText}" UnitText=""
+                                                         LabelText="NETWORK FLOW"
+                                                         Values="{Binding NetValues}" MaxValue="0"
+                                                         TextBrush="{DynamicResource TextBrush}" UnitBrush="{DynamicResource AccentBrush}"
+                                                         LabelBrush="{DynamicResource MutedBrush}" AccentBrush="{DynamicResource AccentBrush}"
+                                                         TrackBrush="{DynamicResource TrackBrush}" />
+                                <!-- Stage C (P8): five new renderers. NET value/scale follow the card's
+                                     recent-peak autoscale (NetworkArcScale); wave controls auto-scale (MaxValue=0). -->
+                                <controls:TachCluster Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=tach-cluster}"
+                                                      MinHeight="140"
+                                                      Value="{Binding NetworkUtilizationPercent}" MaxValue="{Binding NetworkArcScale}"
+                                                      ValueText="{Binding NetworkCard.ValueText}" UnitText=""
+                                                      LabelText="NETWORK FLOW"
+                                                      AccentBrush="{DynamicResource AccentBrush}" TextBrush="{DynamicResource TextBrush}"
+                                                      MutedBrush="{DynamicResource MutedBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                      DangerBrush="{DynamicResource DangerBrush}" />
+                                <controls:MirroredWave Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=mirrored-wave}"
+                                                       MinHeight="110" Values="{Binding NetValues}" MaxValue="0"
+                                                       LabelText="THROUGHPUT · LIVE 60s"
+                                                       AccentBrush="{DynamicResource AccentBrush}" FillBrush="{DynamicResource AccentSoftBrush}"
+                                                       TrackBrush="{DynamicResource TrackBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                                <controls:OscilloscopeCrt Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=oscilloscope-crt}"
+                                                          MinHeight="120" Values="{Binding NetValues}" MaxValue="0"
+                                                          ValueText="{Binding NetworkCard.ValueText}" LabelText="THROUGHPUT · SWEEP"
+                                                          TraceBrush="{DynamicResource AccentBrush}" GridBrush="{DynamicResource GridLineBrush}"
+                                                          LabelBrush="{DynamicResource MutedBrush}" />
+                                <controls:HexMatrix Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=hex-matrix}"
+                                                    MinHeight="96" Value="{Binding NetworkUtilizationPercent}" MaxValue="{Binding NetworkArcScale}"
+                                                    ValueText="{Binding NetworkCard.ValueText}" UnitText=""
+                                                    LabelText="NETWORK FLOW" CellCount="14"
+                                                    AccentBrush="{DynamicResource AccentBrush}" TrackBrush="{DynamicResource TrackBrush}"
+                                                    TextBrush="{DynamicResource TextBrush}" MutedBrush="{DynamicResource MutedBrush}" />
+                                <controls:DotMatrix Visibility="{Binding NetStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=dot-matrix}"
+                                                    MinHeight="84" ValueText="{Binding NetworkCard.ValueText}" UnitText=""
+                                                    LabelText="NETWORK FLOW"
+                                                    DotBrush="{DynamicResource AccentBrush}" FaintBrush="{DynamicResource TrackBrush}"
+                                                    TextBrush="{DynamicResource TextBrush}" LabelBrush="{DynamicResource MutedBrush}" />
+                            </Grid>
+
+                            <controls:Sparkline InstrumentTrace="True" Grid.Row="2" MinHeight="28" VerticalAlignment="Stretch" Margin="0,8,0,8"
+                                                Values="{Binding NetValues}"
+                                                Stroke="{DynamicResource AmberBrush}"
+                                                GridBrush="{DynamicResource GridLineBrush}" />
+
+                            <StackPanel Grid.Row="3">
+                                <TextBlock Text="{Binding NetworkCard.SubText}" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="9.5" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                <TextBlock Text="{Binding NetworkLinkText}" Foreground="{DynamicResource SubtleBrush}"
+                                           FontSize="9" TextAlignment="Center" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                        </controls:CardSurface>
+                    </controls:ChamferedBorder>
+                </controls:LayoutCard>
+
+                <!-- SYS.02 // CORE MATRIX -->
+                <controls:LayoutCard x:Name="CardMatrix" CardId="matrix" AutomationProperties.Name="MATRIX CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding MatrixAlertLevel}"
+                                     Canvas.Left="1061" Canvas.Top="672" Width="459" Height="268">
+                    <Border Style="{StaticResource HudCardFrame}">
+                        <!-- The live tiles and existing history views reflow inside the card. -->
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,9">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="SYS.02" Foreground="{DynamicResource AccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="// CORE MATRIX" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <TextBlock Text="{Binding CoreValues.Count, StringFormat='{}{0} LOGICAL CORES'}"
+                                               Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding MatrixStyle.Styles}" Current="{Binding MatrixStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                            <!-- Per-core visualization variants. Every one stretches to fill
+                                 the card at any resized height — nothing crops. -->
+                            <Grid Grid.Row="1">
+                                <Grid Visibility="{Binding MatrixStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=core-deck}">
+                                    <Grid Visibility="{Binding HasCoreData, Converter={StaticResource BoolToVisibility}}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <UniformGrid Columns="3" Margin="0,0,0,7">
+                                            <Border Style="{StaticResource HudStrip}" Padding="6,4" Margin="0,0,4,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="MEAN LOAD" Style="{StaticResource KickerText}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding CoreAvgText}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"
+                                                               FontSize="14" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource HudStrip}" Padding="6,4" Margin="0,0,4,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="BUSIEST NOW" Style="{StaticResource KickerText}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding CorePeakText}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"
+                                                               FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentBrush}" />
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource HudStrip}" Padding="6,4">
+                                                <StackPanel>
+                                                    <TextBlock Text="CORES ABOVE 10%" Style="{StaticResource KickerText}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding CoreBusyText}" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold"
+                                                               FontSize="14" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Border>
+                                        </UniformGrid>
+                                        <controls:CoreDeck Grid.Row="1" Values="{Binding CoreValues}" History="{Binding CoreHistoryRows}"
+                                                           TileBrush="{DynamicResource PanelAltBrush}" EdgeBrush="{DynamicResource HudBorderBrush}"
+                                                           TrackBrush="{DynamicResource TrackBrush}" AccentBrush="{DynamicResource AccentBrush}"
+                                                           WarnBrush="{DynamicResource AmberBrush}" DangerBrush="{DynamicResource DangerBrush}"
+                                                           InkBrush="{DynamicResource TextBrush}" LabelBrush="{DynamicResource MutedBrush}"
+                                                           AutomationProperties.Name="Live load by logical CPU" />
+                                    </Grid>
+                                </Grid>
+                                <!-- heatmap-grid: time × core history, available in the view picker -->
+                                <Grid Visibility="{Binding MatrixStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=heatmap-grid}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <controls:HeatmapGrid Rows="{Binding CoreHistoryRows}" Depth="18" Gap="1" MaxValue="100"
+                                                          LatestBrush="{DynamicResource AccentBrush}"
+                                                          AutomationProperties.Name="Recent load over time for each logical CPU" />
+                                    <Grid Grid.Row="1" Margin="0,5,0,0"
+                                          Visibility="{Binding HasCoreData, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="LATEST SAMPLE" Style="{StaticResource KickerText}" FontSize="9"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <TextBlock Text="LOW" Style="{StaticResource KickerText}" FontSize="8" />
+                                            <Rectangle Width="48" Height="4" RadiusX="2" RadiusY="2" Margin="6,0" VerticalAlignment="Center">
+                                                <Rectangle.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                                        <GradientStop Color="#2849D6" Offset="0" />
+                                                        <GradientStop Color="#26E1C6" Offset="0.28" />
+                                                        <GradientStop Color="#7DDE25" Offset="0.50" />
+                                                        <GradientStop Color="#FFC03A" Offset="0.70" />
+                                                        <GradientStop Color="#FF4535" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                            <TextBlock Text="HIGH" Style="{StaticResource KickerText}" FontSize="8" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                                <!-- vertical-bars: one thin equalizer bar per logical core, held-peak caps -->
+                                <controls:CoreEqualizer Visibility="{Binding MatrixStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=vertical-bars}"
+                                                        Values="{Binding CoreValues}" MaxValue="100"
+                                                        BarBrush="{DynamicResource AccentBrush}"
+                                                        PeakBrush="{DynamicResource TextBrush}"
+                                                        TrackBrush="{DynamicResource TrackBrush}" />
+                                <!-- core-terrain: smooth load-profile ridge across all cores with
+                                     a dashed AVG line, hottest-core marker and an honest IDLE
+                                     caption at rest — replaces the old compact pills -->
+                                <controls:CoreTerrain Visibility="{Binding MatrixStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=core-terrain}"
+                                                      Values="{Binding CoreValues}" MaxValue="100"
+                                                      AccentBrush="{DynamicResource AccentBrush}"
+                                                      GridBrush="{DynamicResource GridLineBrush}"
+                                                      LabelBrush="{DynamicResource MutedBrush}" />
+                                <!-- honeycomb: interlocked hex lattice, one cell per core; cells
+                                     glow with their load and every intersection node flares with
+                                     the activity around it — the structure stays visible at idle -->
+                                <controls:CoreHoneycomb Visibility="{Binding MatrixStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=honeycomb}"
+                                                        Values="{Binding CoreValues}" MaxValue="100"
+                                                        GridBrush="{DynamicResource GridLineBrush}"
+                                                        LabelBrush="{DynamicResource MutedBrush}" />
+                                <Border>
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource OverviewStatusSurface}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasCoreData}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding CoreStatus}" Style="{StaticResource OverviewStatusText}" />
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </controls:LayoutCard>
+
+                <!-- THM.01 // THERMAL & COOLING -->
+                <controls:LayoutCard x:Name="CardThermal" CardId="thermal" AutomationProperties.Name="THERMAL CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding ThermalAlertLevel}"
+                                     Canvas.Left="0" Canvas.Top="328" Width="1520" Height="336">
+                    <!-- No CardSurface here, deliberately (same as the matrix card): the thermal body
+                         is a fluid tile grid, so natural 1:1 stretch IS the resize behavior - chips and
+                         fan rows fill the card at ANY size. A pinned scaling surface letterboxed it
+                         instead (dead band / empty side when the card was resized up). -->
+                    <Border Style="{StaticResource HudCardFrame}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <!-- Chips and fans share the leftover height 2:3 so BOTH grow
+                                     with the card; per-tile Viewboxes (below) then scale the
+                                     icons/fonts up to the bigger cells - "everything becomes
+                                     bigger" on resize, not just the tiles spreading apart. -->
+                                <RowDefinition Height="2*" />
+                                <RowDefinition Height="3*" />
+                            </Grid.RowDefinitions>
+                            <Grid Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="THM.01" Foreground="{DynamicResource AccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="// THERMAL &amp; COOLING" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <TextBlock Text="{Binding Fans.Count, StringFormat='{}{0} FANS'}"
+                                               Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                               FontSize="9" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding ThermalStyle.Styles}" Current="{Binding ThermalStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                            <!-- Thermal/power chips: live values, or status badges when the sensor
+                                 is elevation-gated or not exposed (never a silent gap). -->
+                            <!-- mini-dials (default): value chips with 38 px hero gauges. -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding ThermalChips}" Margin="0,0,0,6"
+                                          Visibility="{Binding ThermalStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=mini-dials}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding DataContext.ThermalColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource HudStrip}" Margin="0,0,6,0" Padding="8,5">
+                                            <!-- Horizontal chip: big hero gauge LEFT, label+value text
+                                                 BESIDE it (the user: text stacked on top of a 38px gauge
+                                                 cramped the numbers and wasted the cell). The design
+                                                 box matches the wide cell aspect, so the Viewbox
+                                                 fills the chip instead of letterboxing it. -->
+                                            <Viewbox Stretch="Uniform">
+                                            <Grid Width="205" Height="62">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <controls:RadialGauge Grid.Column="0" Width="54" Height="54" VerticalAlignment="Center"
+                                                                      Value="{Binding GaugeValue}" MaxValue="{Binding GaugeMax}"
+                                                                      ShowTicks="True" TickBrush="{DynamicResource TickBrush}"
+                                                                      ShowNeedle="True" NeedleBrush="{DynamicResource TextBrush}"
+                                                                      ShowPeak="True"
+                                                                      Track="{DynamicResource TrackBrush}">
+                                                    <controls:RadialGauge.Style>
+                                                        <Style TargetType="controls:RadialGauge">
+                                                            <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Level}" Value="elevated">
+                                                                    <Setter Property="Stroke" Value="{DynamicResource AmberBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Level}" Value="critical">
+                                                                    <Setter Property="Stroke" Value="{DynamicResource DangerBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </controls:RadialGauge.Style>
+                                                </controls:RadialGauge>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource KickerText}" FontSize="8.5"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                        <StackPanel.Style>
+                                                            <Style TargetType="StackPanel">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </StackPanel.Style>
+                                                        <TextBlock Text="{Binding ValueText}" FontFamily="{StaticResource MonoFont}"
+                                                                   FontSize="15" FontWeight="SemiBold">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Level}" Value="elevated">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Level}" Value="critical">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding Unit}" Foreground="{DynamicResource MutedBrush}"
+                                                                   FontFamily="{StaticResource MonoFont}" FontSize="9" Margin="3,6,0,0" />
+                                                    </StackPanel>
+                                                    <Border Visibility="{Binding IsBadge, Converter={StaticResource BoolToVisibility}}"
+                                                            Margin="0,3,0,0" Background="{DynamicResource PanelAltBrush}"
+                                                            BorderBrush="{DynamicResource AmberBrush}" BorderThickness="1"
+                                                            CornerRadius="3" Padding="5,2" HorizontalAlignment="Left">
+                                                        <TextBlock Text="{Binding Badge}" Foreground="{DynamicResource AmberBrush}"
+                                                                   FontFamily="{StaticResource MonoFont}" FontSize="8" FontWeight="SemiBold" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                            </Viewbox>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- horizontal-bars: label + right-aligned value over a slim threshold-coloured
+                                 segmented bar; gated sensors keep their badge, never a fake fill. -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding ThermalChips}" Margin="0,0,0,6"
+                                          Visibility="{Binding ThermalStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=horizontal-bars}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding DataContext.ThermalColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource HudStrip}" Margin="0,0,6,0" Padding="8,6">
+                                            <Viewbox Stretch="Uniform">
+                                            <Grid Width="200" Height="42">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource KickerText}" FontSize="7.5" />
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                                        <StackPanel.Style>
+                                                            <Style TargetType="StackPanel">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </StackPanel.Style>
+                                                        <TextBlock Text="{Binding ValueText}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Level}" Value="elevated">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Level}" Value="critical">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Text="{Binding Unit}" Foreground="{DynamicResource MutedBrush}"
+                                                                   FontFamily="{StaticResource MonoFont}" FontSize="8" Margin="3,4,0,0" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <controls:SegmentedBar Grid.Row="1" Height="9" Margin="0,8,0,2" SegmentCount="22"
+                                                                       Value="{Binding GaugeValue}" MaxValue="{Binding GaugeMax}"
+                                                                       TrackBrush="{DynamicResource TrackBrush}">
+                                                    <controls:SegmentedBar.Style>
+                                                        <Style TargetType="controls:SegmentedBar">
+                                                            <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Level}" Value="elevated">
+                                                                    <Setter Property="FillBrush" Value="{DynamicResource AmberBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Level}" Value="critical">
+                                                                    <Setter Property="FillBrush" Value="{DynamicResource DangerBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </controls:SegmentedBar.Style>
+                                                </controls:SegmentedBar>
+                                                <Border Grid.Row="1" Visibility="{Binding IsBadge, Converter={StaticResource BoolToVisibility}}"
+                                                        Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource AmberBrush}"
+                                                        BorderThickness="1" CornerRadius="3" Padding="5,3"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Badge}" Foreground="{DynamicResource AmberBrush}"
+                                                               FontFamily="{StaticResource MonoFont}" FontSize="8" FontWeight="SemiBold" />
+                                                </Border>
+                                            </Grid>
+                                            </Viewbox>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- sparkline-strips: each sensor as a rolling trend strip. The tile owns
+                                 the History array binding (kept out of this DataTemplate — MC4102). -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding ThermalChips}" Margin="0,0,0,6"
+                                          Visibility="{Binding ThermalStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=sparkline-strips}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding DataContext.ThermalColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <controls:ThermalStripTile Margin="0,0,6,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <!-- Fan grid FILLS the star row: UniformGrid rows stretch, so the tile
+                                 block grows with the card instead of leaving a dead band under a
+                                 resized-taller card (tiles keep their content vertically centered). -->
+                            <ItemsControl Grid.Row="2" ItemsSource="{Binding Fans}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding DataContext.FanColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <!-- The cockpit keeps RPM front and center; source and optional
+                                             duty-cycle telemetry remain available in the tooltip. -->
+                                        <Border Style="{StaticResource CardAlt}" Margin="4,0,4,2" Padding="5,3"
+                                                ToolTip="{Binding DetailText}">
+                                            <!-- Design box + Viewbox: the whole tile (gauge, RPM line,
+                                                 label) scales uniformly with the cell - resizing the
+                                                 card up zooms the content instead of leaving it fixed. -->
+                                            <Viewbox Stretch="Uniform">
+                                            <Grid Width="188" Height="44">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <controls:FanGauge Grid.Column="0" Width="34" Height="34" VerticalAlignment="Center"
+                                                                   Rpm="{Binding RpmOrZero}"
+                                                                   BladeBrush="{DynamicResource AccentBrush}"
+                                                                   RingBrush="{DynamicResource BorderBrush}"
+                                                                   HubBrush="{DynamicResource PanelAltBrush}">
+                                                    <controls:FanGauge.Style>
+                                                        <Style TargetType="controls:FanGauge">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </controls:FanGauge.Style>
+                                                </controls:FanGauge>
+                                                <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding RpmText}" TextTrimming="CharacterEllipsis"
+                                                               FontFamily="{StaticResource MonoFont}" FontSize="14" FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}"
+                                                               FontSize="8.5" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                            </Grid>
+                                            </Viewbox>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource OverviewStatusSurface}"
+                                    Visibility="{Binding WaitingForHardware, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Waiting for temperature and cooling sensors…" Style="{StaticResource OverviewStatusText}" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </controls:LayoutCard>
+
+                <!-- GPU.01 // GRAPHICS — adaptive: one sub-panel per detected GPU (max 4 by design).
+                     Each sub-panel shows core clock, VRAM clock and a VRAM-usage pie; the UniformGrid
+                     column count follows the detected GPU count, so 1 GPU fills the card and N divide
+                     the space. Any metric the driver doesn't expose shows an honest em-dash, and an
+                     absent GPU reports NO GPU DETECTED — never a fabricated number. -->
+                <controls:LayoutCard x:Name="CardGpu" CardId="gpu" AutomationProperties.Name="GPU CARD" Style="{StaticResource LayoutCardStyle}" AlertLevel="{Binding GpuAlertLevel}"
+                                     Canvas.Left="0" Canvas.Top="672" Width="603" Height="264">
+                    <Border Style="{StaticResource HudCardFrame}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="GPU.01" Foreground="{DynamicResource AccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="// GRAPHICS" Style="{StaticResource KickerText}" Margin="6,0,0,0" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <TextBlock Text="{Binding GpuCountText}" Foreground="{DynamicResource SubtleBrush}"
+                                               FontFamily="{StaticResource MonoFont}" FontSize="9" VerticalAlignment="Center" />
+                                    <controls:VizStyleSwitcher Styles="{Binding GpuStyle.Styles}" Current="{Binding GpuStyle.Current}"
+                                                               Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- ring-donut (default): VRAM pie + clock stats (GpuCard template) -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Gpus}" Margin="0,10,0,0"
+                                          ItemTemplate="{StaticResource GpuCard}"
+                                          Visibility="{Binding GpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=ring-donut}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding GpuColumns}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <!-- segmented-bar + stats: VRAM usage as an LED bar per GPU -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Gpus}" Margin="0,10,0,0"
+                                          ItemTemplate="{StaticResource GpuBarCard}"
+                                          Visibility="{Binding GpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=segmented-bar}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding GpuColumns}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <!-- live-waveform: rolling VRAM trace per GPU (the tile owns the
+                                 History array binding — MC4102 rule) -->
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Gpus}" Margin="0,10,0,0"
+                                          Visibility="{Binding GpuStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=live-waveform}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding GpuColumns}" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <controls:GpuWaveTile />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border Grid.Row="1" Style="{StaticResource OverviewStatusSurface}" Visibility="{Binding GpusVisibility}">
+                                <TextBlock Text="{Binding GpuStatus}" Style="{StaticResource OverviewStatusText}" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                </controls:LayoutCard>
+
+                <!-- SYS.03 // DRAM ACTIVITY — always visible: honest status + waveform
+                     when the native counter is busy instead of disappearing. -->
+                <controls:LayoutCard x:Name="CardDram" CardId="dram" AutomationProperties.Name="DRAM CARD" Style="{StaticResource LayoutCardStyle}"
+                                     Canvas.Left="610" Canvas.Top="672" Width="444" Height="268">
+                    <Border ToolTip="{Binding BandwidthDetail}" Style="{StaticResource HudCardFrame}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <TextBlock Text="DRAM ACTIVITY" Style="{StaticResource KickerText}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="tear" Click="CardChrome_Click"
+                                            Content="↗" ToolTip="Tear off - opens the card in its own window; drag it to any screen and maximize to fit" />
+                                    <Button Style="{StaticResource CardChromeButton}" Tag="close" Click="CardChrome_Click"
+                                            Content="✕" Margin="4,0,0,0" ToolTip="Close card - restore it from the CARDS menu in the header" />
+                                    <controls:VizStyleSwitcher Styles="{Binding DramStyle.Styles}" Current="{Binding DramStyle.Current}"
+                                                               Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{DynamicResource SubtleBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding BandwidthLive}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </StackPanel>
+                            </Grid>
+                            <!-- Variant area: every panel carries the hero readout so the live
+                                 bandwidth number survives every visualization style. -->
+                            <Grid Grid.Row="1" Margin="0,5,0,0">
+                                <!-- live-waveform (default): hero + rolling read trace -->
+                                <Grid Visibility="{Binding DramStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=live-waveform}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding BandwidthReadText}" Style="{StaticResource MetricValue}" FontSize="24" />
+                                        <TextBlock Text="{Binding BandwidthUnitText}" Style="{StaticResource MetricUnit}" Margin="5,9,0,0" />
+                                    </StackPanel>
+                                    <controls:Sparkline InstrumentTrace="True" Grid.Row="1" Margin="0,7,0,0"
+                                                        Values="{Binding BandwidthValues}" MaxValue="{Binding BandwidthScale}"
+                                                        Stroke="{DynamicResource AccentBrush}"
+                                                        Fill="{DynamicResource AccentSoftBrush}"
+                                                        GridBrush="{DynamicResource GridLineBrush}" />
+                                </Grid>
+                                <!-- ring-donut + hero + live trend: fills the full card width —
+                                     ring on the left at band height, the readout beside it, and the
+                                     rolling DRAM reads on the right. No dead zone. -->
+                                <Grid Visibility="{Binding DramStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=ring-donut}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Viewbox>
+                                        <controls:DonutChart Width="140" Height="140"
+                                                             GaugeValue="{Binding BandwidthPercent}" MaxValue="100"
+                                                             SegmentBrush0="{DynamicResource AccentBrush}" ThicknessRatio="0.24"
+                                                             TrackBrush="{DynamicResource TrackBrush}"
+                                                             CenterText="{Binding BandwidthPercentText}" CenterSubText="recent peak"
+                                                             CenterBrush="{DynamicResource TextBrush}" CenterSubBrush="{DynamicResource MutedBrush}" />
+                                    </Viewbox>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding BandwidthReadText}" Style="{StaticResource MetricValue}" FontSize="30" />
+                                            <TextBlock Text="{Binding BandwidthUnitText}" Style="{StaticResource MetricUnit}" Margin="6,13,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="share of recent peak" Style="{StaticResource KickerText}" FontSize="8" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Grid Grid.Column="2" Margin="22,0,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <controls:Sparkline InstrumentTrace="True" MinHeight="40"
+                                                            Values="{Binding BandwidthValues}" MaxValue="{Binding BandwidthScale}"
+                                                            Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSoftBrush}"
+                                                            GridBrush="{DynamicResource GridLineBrush}" />
+                                        <TextBlock Grid.Row="1" Text="DRAM READS · LIVE 60s" Style="{StaticResource KickerText}" FontSize="7.5"
+                                                   HorizontalAlignment="Right" Margin="0,3,0,0" />
+                                    </Grid>
+                                </Grid>
+                                <!-- segmented-bar + stats -->
+                                <Grid Visibility="{Binding DramStyle.Current, Converter={StaticResource VizStyleToVisibility}, ConverterParameter=segmented-bar}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding BandwidthReadText}" Style="{StaticResource MetricValue}" FontSize="22" />
+                                        <TextBlock Text="{Binding BandwidthUnitText}" Style="{StaticResource MetricUnit}" Margin="5,8,0,0" />
+                                    </StackPanel>
+                                    <controls:SegmentedBar Grid.Row="1" Height="14" Margin="0,8,0,0"
+                                                           Value="{Binding BandwidthPercent}" MaxValue="100" SegmentCount="36"
+                                                           FillBrush="{DynamicResource AccentBrush}" TrackBrush="{DynamicResource TrackBrush}" />
+                                    <Grid Grid.Row="2" Margin="0,4,0,0">
+                                        <TextBlock Text="0%" Style="{StaticResource KickerText}" FontSize="7.5" HorizontalAlignment="Left" />
+                                        <TextBlock Text="share of recent peak" Style="{StaticResource KickerText}" FontSize="7.5" HorizontalAlignment="Center" />
+                                        <TextBlock Text="100%" Style="{StaticResource KickerText}" FontSize="7.5" HorizontalAlignment="Right" />
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+                            <TextBlock Grid.Row="2" Text="{Binding BandwidthStatus}" Style="{StaticResource MetricSub}"
+                                       TextWrapping="Wrap" Margin="0,5,0,0" />
+                            <StackPanel Grid.Row="3" Margin="0,6,0,0">
+                                <TextBlock Text="{Binding RamConfigText}" Foreground="{DynamicResource MutedBrush}"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="9.5" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding BandwidthPeakText}" Foreground="{DynamicResource AmberBrush}"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,3,0,0" />
+                                <TextBlock Text="theoretical peak" Foreground="{DynamicResource SubtleBrush}" FontSize="9" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </controls:LayoutCard>
+            </Canvas>
+        </Grid>
+    </controls:AdaptiveViewbox>
+</UserControl>

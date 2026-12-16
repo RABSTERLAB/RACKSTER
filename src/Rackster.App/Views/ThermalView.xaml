@@ -1,0 +1,285 @@
+<UserControl x:Class="Rackster.App.Views.ThermalView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Rackster.App.Controls"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d">
+    <UserControl.Resources>
+        <!-- Source-slot collapse for detached thermal sub-cards. The flag lives
+             on the row VM but the trigger lives HERE - on the page's container
+             style - NOT inside the DataTemplate: the detached window hosts the
+             same template, and a template-internal IsDetached trigger collapsed
+             the clone too (both slots hidden = the black-window bug). -->
+        <Style x:Key="RowHostContainer" TargetType="ContentPresenter">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDetached}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Volume-bar card: one LED-segment shaft per power rail (green →
+             yellow → red zones); the live watt sits under the shaft. Gated
+             rails swap the shaft for a badge pill. -->
+        <DataTemplate x:Key="ElevatorCard">
+            <Border Margin="0,0,8,8" Padding="8,8" Width="96" Style="{StaticResource CardAlt}">
+                <!-- Tear-off button gets its own row: floating it in the corner
+                     put it on top of the shaft (reported overlap). -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button Style="{StaticResource CardChromeButton}" Tag="rail" Click="SubCardTearOff_Click"
+                            Content="↗" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            ToolTip="Tear off - opens this rail in its own screen window" />
+                    <StackPanel Grid.Row="1">
+                    <controls:ElevatorShaft Width="72" Height="118" HorizontalAlignment="Center"
+                                            Value="{Binding Value}" MaxValue="{Binding MaxValue}" Level="{Binding Level}"
+                                            ElevatedAt="{Binding ElevatedAt}" CriticalAt="{Binding CriticalAt}"
+                                            TrackBrush="{DynamicResource TrackBrush}"
+                                            AccentBrush="{DynamicResource AccentBrush}"
+                                            AmberBrush="{DynamicResource AmberBrush}"
+                                            DangerBrush="{DynamicResource DangerBrush}"
+                                            TextBrush="{DynamicResource TextBrush}">
+                        <controls:ElevatorShaft.Style>
+                            <Style TargetType="controls:ElevatorShaft">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </controls:ElevatorShaft.Style>
+                    </controls:ElevatorShaft>
+                    <TextBlock FontFamily="{StaticResource MonoFont}" FontSize="11" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Margin="0,5,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Level}" Value="elevated">
+                                        <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Level}" Value="critical">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                        <Run Text="{Binding ValueText, Mode=OneWay}" /><Run Text=" W" />
+                    </TextBlock>
+                    <Border Visibility="{Binding IsBadge, Converter={StaticResource BoolToVisibility}}"
+                            Background="{DynamicResource PanelAltBrush}" BorderThickness="1"
+                            CornerRadius="3" Padding="5,2" HorizontalAlignment="Center" Margin="0,6,0,0"
+                            MinWidth="76">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Badge}" Value="ELEVATION REQ">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Badge}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Badge}" Value="ELEVATION REQ">
+                                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource KickerText}" FontSize="8"
+                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Margin="0,5,0,0" ToolTip="{Binding Label}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Analog dial card: coolant-gauge-style dial per temperature sensor.
+             Gated sensors swap the dial for a badge pill. -->
+        <DataTemplate x:Key="AnalogGaugeCard">
+            <Border MinWidth="150" Margin="4,0,4,8" Padding="10,10" Style="{StaticResource CardAlt}">
+                <!-- Tear-off button gets its own row: floating it in the corner
+                     put it on top of the gauge bezel (reported overlap). -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button Style="{StaticResource CardChromeButton}" Tag="sensor" Click="SubCardTearOff_Click"
+                            Content="↗" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            ToolTip="Tear off - opens this gauge in its own screen window" />
+                    <StackPanel Grid.Row="1">
+                    <controls:AnalogTempGauge Width="140" Height="140" HorizontalAlignment="Center"
+                                              Value="{Binding Value}" MaxValue="{Binding MaxValue}"
+                                              Level="{Binding Level}" ValueText="{Binding ValueText}" Unit="{Binding Unit}"
+                                              ElevatedAt="{Binding ElevatedAt}" CriticalAt="{Binding CriticalAt}"
+                                              FaceBrush="{DynamicResource PanelAltBrush}"
+                                              BezelBrush="{DynamicResource BorderBrush}"
+                                              TickBrush="{DynamicResource MutedBrush}"
+                                              HotBrush="{DynamicResource AmberBrush}"
+                                              CriticalBrush="{DynamicResource DangerBrush}"
+                                              AccentBrush="{DynamicResource AccentBrush}"
+                                              TextBrush="{DynamicResource TextBrush}">
+                        <controls:AnalogTempGauge.Style>
+                            <Style TargetType="controls:AnalogTempGauge">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsBadge}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </controls:AnalogTempGauge.Style>
+                    </controls:AnalogTempGauge>
+                    <Border Visibility="{Binding IsBadge, Converter={StaticResource BoolToVisibility}}"
+                            Background="{DynamicResource PanelAltBrush}" BorderThickness="1"
+                            CornerRadius="3" Padding="7,3" HorizontalAlignment="Center" Margin="0,6,0,0"
+                            MinWidth="96">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Badge}" Value="ELEVATION REQ">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource AmberBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Badge}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Badge}" Value="ELEVATION REQ">
+                                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource KickerText}" FontSize="8"
+                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               Margin="0,7,0,0" ToolTip="{Binding Label}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                <Grid>
+                    <TextBlock Text="THERMAL &amp; POWER" Style="{StaticResource KickerText}" />
+                    <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleBrush}"
+                               FontFamily="{StaticResource MonoFont}" FontSize="9"
+                               HorizontalAlignment="Right" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" MaxWidth="460" />
+                </Grid>
+            </Border>
+
+            <!-- POWER: volume-bar shafts + total-draw waveform (collapsible) -->
+            <Expander Style="{StaticResource HudExpander}" Margin="0,0,0,12">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="POWER DRAW · VOLUME BARS" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding PowerRows.Count, StringFormat='{}{0} RAILS'}"
+                                   Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ItemsControl Grid.Column="0" ItemsSource="{Binding PowerRows}"
+                                  ItemContainerStyle="{StaticResource RowHostContainer}"
+                                  ItemTemplate="{StaticResource ElevatorCard}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <Border x:Name="TotalDrawCard" Grid.Column="1" Style="{StaticResource CardAlt}" Margin="8,0,0,8" Padding="12,10"
+                            VerticalAlignment="Top">
+                        <!-- Header row: kicker | peak | tear-off in COLUMNS - the
+                             old corner-floating button sat on top of the peak
+                             text (reported overlap). -->
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="TOTAL DRAW · ALL COMPONENTS" Style="{StaticResource KickerText}"
+                                           Grid.Column="0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding PowerPeakText}" Foreground="{DynamicResource SubtleBrush}"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="9" Grid.Column="1"
+                                           VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <Button Style="{StaticResource CardChromeButton}" Tag="total" Click="SubCardTearOff_Click"
+                                        Content="↗" Grid.Column="2" Margin="8,0,0,0"
+                                        ToolTip="Tear off - opens TOTAL DRAW in its own screen window" />
+                            </Grid>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Text="{Binding PowerTotalText}" Foreground="{DynamicResource AccentBrush}"
+                                           FontFamily="{StaticResource MonoFont}" FontSize="20" FontWeight="SemiBold"
+                                           Margin="0,4,0,6" />
+                                <controls:Sparkline Height="84" Values="{Binding PowerTotalValues}"
+                                                    Stroke="{DynamicResource AccentBrush}"
+                                                    Fill="{DynamicResource AccentSoftBrush}"
+                                                    GridBrush="{DynamicResource GridLineBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Expander>
+
+            <!-- THERMAL: analog dial gauges (collapsible); the grid stretches
+                 to fill the canvas with no right-hand dead space. -->
+            <Expander Style="{StaticResource HudExpander}">
+                <Expander.Header>
+                    <Grid>
+                        <TextBlock Text="THERMAL · ANALOG GAUGES" Style="{StaticResource KickerText}" />
+                        <TextBlock Text="{Binding ThermalRows.Count, StringFormat='{}{0} SENSORS'}"
+                                   Foreground="{DynamicResource SubtleBrush}" FontFamily="{StaticResource MonoFont}"
+                                   FontSize="9" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                </Expander.Header>
+                <ItemsControl Margin="0,2,0,0" ItemsSource="{Binding ThermalRows}"
+                              ItemContainerStyle="{StaticResource RowHostContainer}"
+                              ItemTemplate="{StaticResource AnalogGaugeCard}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="{Binding GaugeColumns}" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

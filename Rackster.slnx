@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rackster.App/Rackster.App.csproj" />
+  </Folder>
+</Solution>
