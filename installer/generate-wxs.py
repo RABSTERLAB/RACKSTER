@@ -14,6 +14,7 @@ import hashlib
 import os
 import sys
 import uuid
+from pathlib import Path
 
 
 def wix_id(text: str, prefix: str) -> str:
@@ -24,6 +25,28 @@ def wix_id(text: str, prefix: str) -> str:
 
 def esc(path: str) -> str:
     return path.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def write_license_rtf(source: Path, target: Path) -> None:
+    """Render the repository license as ASCII RTF without changing the text."""
+    text = source.read_text(encoding="utf-8-sig")
+    parts = [r"{\rtf1\ansi\uc1\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs20 "]
+    for char in text:
+        if char == "\n":
+            parts.append("\\par\n")
+        elif char == "\t":
+            parts.append(r"\tab ")
+        elif char in "\\{}":
+            parts.append("\\" + char)
+        elif 32 <= ord(char) < 127:
+            parts.append(char)
+        else:
+            encoded = char.encode("utf-16-le")
+            for i in range(0, len(encoded), 2):
+                unit = int.from_bytes(encoded[i:i + 2], "little", signed=True)
+                parts.append(f"\\u{unit}?")
+    parts.append("}")
+    target.write_text("".join(parts), encoding="ascii")
 
 
 def main() -> int:
@@ -41,6 +64,11 @@ def main() -> int:
     if not os.path.isfile(icon):
         print(f"icon not found: {icon}")
         return 1
+
+    # Keep generated license formatting alongside the publish payload.
+    # The repository LICENSE is the only source for the license terms.
+    license_rtf = Path(payload).parent / "Rackster.License.rtf"
+    write_license_rtf(Path(__file__).resolve().parents[1] / "LICENSE", license_rtf)
 
     # MSI versions are x.y.z.w; keep it simple and valid.
     parts = version.split(".")
@@ -79,6 +107,7 @@ def main() -> int:
     # NOTE: ALLUSERS is owned by the WiX standard library - do not redefine it.
     a('    <Media Id="1" Cabinet="app.cab" EmbedCab="yes" />')
     a('    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="AppDir" />')
+    a('    <WixVariable Id="WixUILicenseRtf" Value="%s" />' % esc(str(license_rtf)))
     a('    <Icon Id="AppIcon" SourceFile="%s" />' % esc(icon))
     a('    <Property Id="ARPPRODUCTICON" Value="AppIcon" />')
     a('    <Feature Id="Main" Title="Rackster" Level="1">')

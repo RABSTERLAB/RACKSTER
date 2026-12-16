@@ -25,6 +25,11 @@ Write-Host "==> publish (self-contained, win-x64)"
 dotnet publish (Join-Path $root "src\Rackster.App") -c $Configuration -r win-x64 --self-contained true -o $payload
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
+# Keep the project license and bundled font notices with the installed app.
+Copy-Item -LiteralPath (Join-Path $root "LICENSE"), (Join-Path $root "THIRD-PARTY-NOTICES.md") -Destination $payload
+Get-ChildItem -LiteralPath (Join-Path $root "src\Rackster.App\Fonts") -Filter "OFL-*.txt" -File |
+    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $payload }
+
 # Symbols never ship.
 Get-ChildItem $payload -Recurse -Filter *.pdb | Remove-Item -Force -ErrorAction SilentlyContinue
 
