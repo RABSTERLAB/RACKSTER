@@ -1,8 +1,8 @@
 # RACKSTER — Advanced Windows Task Manager
 
 A Windows-native system monitor and task manager with a dense, fully customizable
-cockpit UI. One application, zero telemetry, zero accounts, zero paywall — every
-reading comes from your hardware, and every number stays on your machine.
+cockpit UI. No account, paywall, or usage telemetry. Monitoring data stays local
+unless you enable the optional LAN dashboard.
 
 ## Features
 
@@ -27,9 +27,11 @@ reading comes from your hardware, and every number stays on your machine.
 
 - Windows 10/11, x64. No runtime prerequisites — the app ships self-contained.
 - **Elevation:** Rackster runs elevated by default (one UAC prompt at launch).
-  Full sensor access — ETW per-process flow, DRAM counters, SMART, motherboard
-  EC chips — requires administrator rights. Un-elevated runs degrade gracefully
-  with honest badges instead of silent gaps.
+  Some sensors and counters need administrator rights, a compatible driver, or
+  hardware support. Rackster marks readings it cannot access as unavailable.
+- The MSI does not install PawnIO. Some hardware sensors need that driver
+  installed separately. Live DRAM bandwidth requires the optional native probe,
+  which is not bundled in the standard MSI.
 
 ## Sensor stack (what talks to the hardware)
 
@@ -47,27 +49,32 @@ anywhere in the code. If a machine doesn't expose a sensor, Rackster says so.
 ## Install
 
 1. Download `Rackster-Setup-<version>.msi` from [Releases](../../releases).
-2. Double-click it and accept the UAC prompt.
+2. Run the MSI and review the Apache 2.0 license in the setup wizard.
 3. Launch Rackster from the Start Menu.
 
 ## Build from source
 
-Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows,
-plus Visual Studio Build Tools (only for the native DRAM probe — the app runs
-without it and the DRAM card reports unavailable).
+To build the MSI on Windows, install a [.NET 10 SDK](https://dotnet.microsoft.com/download)
+that publishes both the .NET and Windows Desktop runtimes at stable 10.0.16 or
+later within .NET 10, and make sure Python 3 is on your PATH. The installer
+script checks both runtimes in the published payload. It uses the app project's
+version automatically; if you pass `-Version`, it must match.
 
 ```powershell
-git clone <this repo> && cd RACKSTER
+git clone https://github.com/RABSTERLAB/RACKSTER.git
+Set-Location RACKSTER
 
 # App (self-contained) + installer in one shot:
-powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 
 # Or just the app:
 dotnet publish src\Rackster.App -c Release -r win-x64 --self-contained true -o out\payload
-
-# Native DRAM probe (optional):
-native\build_native.bat
 ```
+
+The MSI is written to `public-build\Rackster-Setup-<version>.msi`. To include
+live DRAM bandwidth support in a custom build, build the optional native probe
+from the `native` directory before running the installer script. The probe needs
+an x64 Visual C++ toolchain; see `native\build_native.bat` for the current setup.
 
 The self-test runs headless telemetry checks and writes a plain-text report:
 
@@ -77,15 +84,21 @@ dotnet out\payload\Rackster.dll --self-test   # report: %LocalAppData%\Rackster\
 
 ## Privacy
 
-Zero telemetry. Zero accounts. Zero network calls except the **optional** web
-dashboard (off by default): when you enable it, it binds a LAN port behind a
-per-launch token and serves read-only telemetry to devices you pair. The local
-CA it installs exists solely to make that dashboard's HTTPS trusted on your own
-PC — everything is generated locally and is removable via `certmgr.msc`.
+Rackster does not require an account or send usage telemetry. On the Network
+page, **Resolve names** is on by default. It uses Windows' DNS resolver to look
+up hostnames for remote IP addresses, which can generate DNS queries. Turn it
+off to show IP addresses without those lookups.
+
+The **optional** web dashboard is off by default. When enabled, it serves
+read-only monitoring data over HTTPS on your LAN, protected by a per-launch
+token. Its locally generated certificate authority can be removed via
+`certmgr.msc`.
 
 ## License
 
-See [LICENSE](LICENSE).
+Rackster is licensed under the [Apache License 2.0](LICENSE). The MSI shows the
+license in setup and installs it alongside the [third-party notices](THIRD-PARTY-NOTICES.md)
+and bundled font licenses.
 
 ## Credits & third-party software
 
