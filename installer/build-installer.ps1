@@ -21,8 +21,14 @@ $root    = Split-Path $PSScriptRoot -Parent
 $payload = Join-Path $root "public-build\payload"
 $icon    = Join-Path $root "src\Rackster.App\assets\app.ico"
 
+# Clean staging: a stale payload would be published incrementally and keep
+# old binaries (including an old RSDS debug directory) in the new MSI.
+if (Test-Path $payload) { Remove-Item -Recurse -Force $payload }
+
 Write-Host "==> publish (self-contained, win-x64)"
-dotnet publish (Join-Path $root "src\Rackster.App") -c $Configuration -r win-x64 --self-contained true -o $payload
+# DebugType=none: the PE debug directory (RSDS) would otherwise embed this
+# build machine's PDB path into every shipped binary.
+dotnet publish (Join-Path $root "src\Rackster.App") -c $Configuration -r win-x64 --self-contained true -p:DebugType=none -o $payload
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 
 # Keep the project license and bundled font notices with the installed app.
