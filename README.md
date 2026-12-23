@@ -30,8 +30,8 @@ unless you enable the optional LAN dashboard.
   Some sensors and counters need administrator rights, a compatible driver, or
   hardware support. Rackster marks readings it cannot access as unavailable.
 - The MSI does not install PawnIO. Some hardware sensors need that driver
-  installed separately. Live DRAM bandwidth requires the optional native probe,
-  which is not bundled in the standard MSI.
+  installed separately. The standard MSI bundles the native DRAM probe. Live readings still require
+  supported CPU performance counters and administrator elevation.
 
 ## Sensor stack (what talks to the hardware)
 
@@ -56,7 +56,8 @@ anywhere in the code. If a machine doesn't expose a sensor, Rackster says so.
 
 To build the MSI on Windows, install a [.NET 10 SDK](https://dotnet.microsoft.com/download)
 that publishes both the .NET and Windows Desktop runtimes at stable 10.0.16 or
-later within .NET 10, and make sure Python 3 is on your PATH. The installer
+later within .NET 10, and make sure Python 3 is on your PATH. Install Visual Studio C++ x64 Build
+Tools (the Desktop development with C++ workload). The installer
 script checks both runtimes in the published payload. It uses the app project's
 version automatically; if you pass `-Version`, it must match.
 
@@ -71,10 +72,10 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1
 dotnet publish src\Rackster.App -c Release -r win-x64 --self-contained true -o out\payload
 ```
 
-The MSI is written to `public-build\Rackster-Setup-<version>.msi`. To include
-live DRAM bandwidth support in a custom build, build the optional native probe
-from the `native` directory before running the installer script. The probe needs
-an x64 Visual C++ toolchain; see `native\build_native.bat` for the current setup.
+The MSI is written to `public-build\Rackster-Setup-<version>.msi`. The installer
+build compiles the native DRAM probe from source and refuses to package an MSI
+without it. For an app-only publish with DRAM support, run
+`native\build_native.bat` before `dotnet publish`.
 
 The self-test runs headless telemetry checks and writes a plain-text report:
 

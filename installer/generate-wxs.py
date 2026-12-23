@@ -65,6 +65,11 @@ def main() -> int:
         print(f"icon not found: {icon}")
         return 1
 
+    native_dram = Path(payload) / "rackster_dram.dll"
+    if not native_dram.is_file() or native_dram.stat().st_size == 0:
+        print("required native DRAM counter missing or empty: rackster_dram.dll")
+        return 1
+
     # Keep generated license formatting alongside the publish payload.
     # The repository LICENSE is the only source for the license terms.
     license_rtf = Path(payload).parent / "Rackster.License.rtf"

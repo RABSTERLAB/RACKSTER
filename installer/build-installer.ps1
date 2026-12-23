@@ -7,7 +7,7 @@
 #     the runtime gate below enforces this against the STAGED PAYLOAD (what
 #     actually ships), not against whatever SDK happens to be installed.
 #   - Python 3 (on PATH) for the .wxs generator
-#   - VS Build Tools only if you also want the native DRAM probe in the payload
+#   - Visual Studio C++ x64 Build Tools (required: native DRAM counter)
 #
 # The installer version is DERIVED from <Version> in
 # src\Rackster.App\Rackster.App.csproj - there is no hard-coded default.
@@ -101,9 +101,27 @@ $msiVersion = $appVersion
 if ($Version) { Write-Host "==> installer version: $msiVersion (csproj, matches -Version)" }
 else          { Write-Host "==> installer version: $msiVersion (derived from csproj <Version>)" }
 
+# Compile from the same checkout on every installer build. Never publish an MSI
+# that silently omits the counter or reuses a stale DLL after a failed compile.
+Write-Host "==> build native DRAM counter (x64)"
+$nativeBuild = Join-Path $root "native\build_native.bat"
+& $nativeBuild
+if ($LASTEXITCODE -ne 0) { throw "Native DRAM counter build failed" }
+$dll = Join-Path $root "native\bin\rackster_dram.dll"
+if (-not (Test-Path -LiteralPath $dll -PathType Leaf) -or (Get-Item -LiteralPath $dll).Length -eq 0) {
+    throw "Native DRAM counter build did not produce rackster_dram.dll"
+}
+
 # Clean staging: a stale payload would be published incrementally and keep
 # old binaries (including an old RSDS debug directory) in the new MSI.
-if (Test-Path $payload) { Remove-Item -Recurse -Force $payload }
+if (Test-Path -LiteralPath $payload) {
+    $resolvedPayload = (Resolve-Path -LiteralPath $payload).Path
+    if ($resolvedPayload -ne (Join-Path $root "public-build\payload") -or
+        (Get-Item -LiteralPath $resolvedPayload).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Unexpected staging path: $resolvedPayload"
+    }
+    Remove-Item -LiteralPath $resolvedPayload -Recurse -Force
+}
 
 Write-Host "==> publish (self-contained, win-x64)"
 # DebugType=none: the PE debug directory (RSDS) would otherwise embed this
@@ -123,9 +141,13 @@ Get-ChildItem -LiteralPath (Join-Path $root "src\Rackster.App\Fonts") -Filter "O
 # Symbols never ship.
 Get-ChildItem $payload -Recurse -Filter *.pdb | Remove-Item -Force -ErrorAction SilentlyContinue
 
-# The native DRAM probe rides along when it has been built (native\build_native.bat).
-$dll = Join-Path $root "native\bin\rackster_dram.dll"
-if (Test-Path $dll) { Copy-Item $dll $payload -Force }
+# Explicitly stage and verify the required native helper, even if MSBuild's
+# optional app-only content item did not copy it.
+Copy-Item -LiteralPath $dll -Destination $payload -Force
+$stagedDll = Join-Path $payload "rackster_dram.dll"
+if ((Get-FileHash -LiteralPath $dll).Hash -ne (Get-FileHash -LiteralPath $stagedDll).Hash) {
+    throw "Native DRAM counter payload verification failed"
+}
 
 Write-Host "==> generate .wxs"
 python (Join-Path $PSScriptRoot "generate-wxs.py") $payload (Join-Path $PSScriptRoot "Rackster.wxs") $msiVersion $icon $UpgradeCode
@@ -133,7 +155,15 @@ if ($LASTEXITCODE -ne 0) { throw "wxs generation failed" }
 
 Write-Host "==> build MSI (WixToolset.Sdk)"
 # Clean stale installer output so the MSI selection can never pick an old build.
-if (Test-Path (Join-Path $PSScriptRoot "bin")) { Remove-Item -Recurse -Force (Join-Path $PSScriptRoot "bin") }
+$installerBin = Join-Path $PSScriptRoot "bin"
+if (Test-Path -LiteralPath $installerBin) {
+    $resolvedBin = (Resolve-Path -LiteralPath $installerBin).Path
+    if ($resolvedBin -ne $installerBin -or
+        (Get-Item -LiteralPath $resolvedBin).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw "Unexpected installer output path: $resolvedBin"
+    }
+    Remove-Item -LiteralPath $resolvedBin -Recurse -Force
+}
 dotnet build (Join-Path $PSScriptRoot "Rackster.Installer.wixproj") -c $Configuration -p:Platform=x64
 if ($LASTEXITCODE -ne 0) { throw "MSI build failed" }
 
